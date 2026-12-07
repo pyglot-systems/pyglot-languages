@@ -1,0 +1,7 @@
+{
+  "project": "Pyglot",
+  "nested": {
+    "array": [1, "two", false, null],
+    "object": {"deep": [[], {}]}
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "id": "json",
+  "language": "JSON",
+  "language_version": "rfc8259+ecma404-2nd",
+  "profile": "syntax",
+  "default": true,
+  "subset_status": "full-for-profile",
+  "subset_scope": "Complete JSON *syntax* per RFC 8259 with the ECMA-404 (2nd edition) grammar: every value kind is a valid top-level document. Recognition only — no value evaluation, number range/precision semantics, UTF-8 encoding policy or decoding policy.",
+  "status": "candidate",
+  "entry": {
+    "grammar": "grammar.pyglot",
+    "lexer": "lexer.lex"
+  },
+  "corpus": "corpus.json",
+  "coverage": "README.md",
+  "required_capabilities": [
+    "lexer-source.raw-regex"
+  ],
+  "covered_constructs": [
+    "all RFC 8259 grammar productions: object, array, string, number, true, false, null",
+    "any value kind as a complete top-level document (RFC 8259 §2 removes the object-or-array restriction)",
+    "empty object {} and empty array []",
+    "number grammar: optional minus, integer part without leading zeros, optional fraction, optional exponent with optional sign",
+    "string grammar: every escape form (\\\" \\\\ \\/ \\b \\f \\n \\r \\t and \\u four-hex-digit), raw multi-byte UTF-8 scalars",
+    "whitespace: exactly space, character tabulation, carriage return and line feed, between any two tokens",
+    "exact UTF-8 byte spans for every recognised token (verified by the corpus spans and by the oracle script)"
+  ],
+  "known_unsupported": [
+    "leading byte-order mark (U+FEFF): rejected as a lexical failure. RFC 8259 §8.1 forbids adding a BOM; the reference implementations consulted disagree (Python json.loads rejects it, its utf-8-sig decoders strip it, jq accepts a BOM), so this profile is deliberately strict, matching the Pyglot core reference policy. See README 'Stricter than common hosts'.",
+    "form feed and every other non-JSON whitespace scalar between tokens: rejected as a lexical failure. Python json.loads accepts U+000C; RFC 8259 §2 does not list it. Strictness is intentional, not an oversight.",
+    "raw C0 control characters inside strings: rejected lexically rather than accepted and reported as a syntax violation (RFC 8259 §7 permits a parser to reject them either way).",
+    "duplicate object member names are accepted as syntax (RFC 8259 §4 leaves the meaning of duplicates to the implementation); last-wins/first-wins/rejection is consumer policy, not this description's decision.",
+    "escaped lone surrogates (for example \"\\ud800\") are accepted as syntax: the RFC grammar is a four-hex-digit rule with no surrogate-pair well-formedness condition. Rejection belongs to a decoding/interop policy; jq rejects them, so this profile differs from jq on purpose.",
+    "number range, precision and round-trip evaluation (recognises lexemes, does not evaluate them)",
+    "JSON Text/JSON5/JSONC extensions, comment profiles, NaN/Infinity literals, and any UTF-8 encoding-validation policy"
+  ],
+  "provenance": {
+    "origin": "pyglot-examples crates/pyglot-lab/grammars/json.pyglot and json.lex at revision b4090985f47f292c84ccef963e5766eb08528daf (grammar verbatim; lexer re-authored in native lexical notation, raw regex retained only for STRING)",
+    "fixture_seeds": "pyglot core core/tests/fixtures/json at revision 59e30633483d55248a426318169336657c077aa9 (8 files: valid/showcase.json, invalid-lexical/{invalid-escape,unterminated-string}.json, invalid-syntax/{extra-top-level-value,mismatched-delimiter,missing-colon,trailing-comma-array,trailing-comma-object}.json)",
+    "spec_references": ["RFC 8259 (December 2017)", "ECMA-404 2nd edition (December 2017)"],
+    "third_party": "none",
+    "comparator_note": "The core crate's handwritten json.rs / lexer/json.rs / lex/json.rs composition is an independent comparator for Pyglot development. It is not the specification and not this description; it is deliberately not reused here, so that the comparison keeps two independent implementations behind it."
+  },
+  "license": "MIT OR Apache-2.0",
+  "test_corpus": {
+    "manifest": "corpus.json",
+    "runner": "pyglot-lab corpus CORPUS.json (one scanner and parser plan per description)",
+    "valid_cases": 14,
+    "invalid_cases": 15,
+    "invalid_failure_categories": ["lexical_failure", "unexpected_token", "early_eof"],
+    "excluded_failure_categories": ["internal", "parse_conflict"],
+    "note": "No conformance case asserts internal or parse_conflict: an infrastructure or generator failure is never a legitimate rejection of a source-language input. Grammar-conflict witnesses belong to parser research, not to this corpus."
+  },
+  "independent_comparison": {
+    "method": "python3 scripts/check_json_oracle.py — every fixture is checked against both oracles and the corpus expectation, with divergences asserted by name",
+    "oracles": [
+      {"name": "Python standard library json module", "invocation": "json.loads(text, strict=True)", "version_policy": "interpreter-provided; behaviour relied on (strict control-character rejection, leading-zero rejection, duplicate-key acceptance, escaped-lone-surrogate acceptance) is stable documented behaviour"},
+      {"name": "jq", "invocation": "jq -e . >/dev/null", "binary": "/usr/bin/jq"}
+    ],
+    "documented_divergences": [
+      "non-json-whitespace: Pyglot and Python(strict=True) reject U+000C between tokens, jq accepts it; Pyglot is the stricter side and matches RFC 8259 §2",
+      "duplicate-keys: accepted by Pyglot, Python and jq alike (Python and jq apply last-wins), so the oracles cannot decide the semantic question; the corpus asserts syntactic acceptance only",
+      "escaped-lone-surrogate: accepted by Pyglot and Python (Python decodes it to an unpaired code unit, which then fails UTF-8 encoding), rejected by jq as an invalid string; the corpus follows the RFC grammar, not jq",
+      "bom-prefixed: rejected by Pyglot and by json.loads, accepted by jq, stripped by Python's utf-8-sig decoders before json.loads sees it",
+      "spans: neither oracle reports byte spans; span assertions are Pyglot-side evidence only, hand-computed from the fixture bytes"
+    ]
+  },
+  "consumers": {
+    "known": [],
+    "planned": [
+      "pyglot-examples crates/pyglot-lab: grammars/json.{pyglot,lex} consumers (CLI tests, structural-query/recipe tests, LSP registry, editors/neovim/pyglot-json.lua) repoint to this directory once this snapshot is published and verified",
+      "pyglot CLI: named-language resolution (--language json) once language-source resolution lands"
+    ]
+  }
+}
