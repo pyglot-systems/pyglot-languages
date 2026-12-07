@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "purpose": "Canonical declaration of the Pyglot revisions this collection's compatibility evidence is produced against. Prose, READMEs and commit messages refer to this file instead of repeating revisions; CI reads the revisions from here.",
+  "runner": {
+    "crate": "pyglot-lab",
+    "subcommand": "corpus",
+    "repository": "https://github.com/pyglot-systems/pyglot-examples",
+    "revision": "5370e6bdeb8af7d72c833001d7cb7950e66a3fad",
+    "build": "cargo build --locked -p pyglot-lab --manifest-path <pyglot-examples-checkout>/Cargo.toml --target-dir <output-dir>",
+    "note": "pyglot-lab is the only consumer that loads an authored description pair and drives the real scanner and parser over a corpus manifest; the core crate exposes no command-line front end yet."
+  },
+  "core": {
+    "repository": "https://github.com/pyglot-systems/pyglot",
+    "revision": "321e0fc6511b4dde4ea1b906efc69689e8e8dbda",
+    "resolved_by": "the runner's Cargo.lock, which pins the core dependency; this file records the same revision so that recognition and fixture-seed provenance can be tied to one build"
+  },
+  "external_oracles": [
+    {
+      "name": "python3-json",
+      "command": "python3",
+      "role": "JSON reference: json.loads(text, strict=True)",
+      "version_evidence": "Python 3.14.10 at the time of writing; the behaviours relied on (strict control-character rejection, leading-zero rejection, duplicate-key acceptance, escaped-surrogate acceptance) are stable documented json-module behaviour"
+    },
+    {
+      "name": "jq",
+      "command": "jq empty",
+      "role": "second independent JSON parser, deliberately more lenient on numbers, byte-order marks and stream framing and stricter on escaped surrogate well-formedness; `empty` rather than `-e .` because -e also reports failure when the last output value is null or false"
+    },
+    {
+      "name": "luac5.4",
+      "command": "luac5.4 -p",
+      "role": "constrained oracle for Lua: parses and compiles, so it also reports context and semantic errors; see the Lua description's README for the exact context handling and where it is therefore not authoritative"
+    }
+  ]
+}

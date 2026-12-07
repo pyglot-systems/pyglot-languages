@@ -23,15 +23,18 @@ declaration only and is not duplicated into prose.
 
 ## Checks
 
-From the workspace root:
+Static validation of the whole collection, then recognition evidence from the pinned runner:
 
 ```sh
 python3 scripts/validate_collection.py
-cargo test --locked
+pyglot-lab corpus languages/<language>/corpus.json
 ```
 
 `scripts/validate_collection.py` deterministically validates metadata schema conformance, corpus presence,
 provenance fields, duplicate-description checks and corpus hygiene; failing validation blocks integration.
+`pyglot-lab` is the runner that consumes a description through the real scanner and parser; build it from the
+revision declared in `tools/pyglot-pin.json`, the canonical pin declaration, which is the only place that revision
+is written down.
 
 ## Development and integration workflow
 
