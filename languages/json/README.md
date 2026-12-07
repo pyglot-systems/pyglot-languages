@@ -64,13 +64,17 @@ habits.
   document with one MAY be rejected; this profile does. Python's `json.loads` also rejects it, while `utf-8-sig`
   readers strip it before parsing and `jq` accepts it — a consumer that must accept BOM-prefixed input should strip
   it explicitly rather than loosen this description.
-- **Form feed and any other non-JSON whitespace scalar is rejected between tokens.** RFC 8259 §2 lists four
-  whitespace characters only, so this is the stricter side of a documented host difference: Python's `json.loads`
-  (even `strict=True`) and `jq` both accept U+000C between tokens.
+- **Form feed and any other non-JSON whitespace scalar is rejected between tokens.** RFC 8259 §2 lists exactly four
+  whitespace scalars (space, tab, CR, LF). The frequent claim that form feed counts as JSON whitespace comes from
+  ECMA-262's *Whitespace* production, which does include U+000C; the JSON grammar does not. Every implementation
+  tested here agrees with the strict reading — Python rejects U+000C between tokens in both `strict` modes and `jq`
+  exits with a parse error — so this bullet records a misconception to avoid, not a host difference. (`jq` does
+  differ on numbers, a byte-order mark and stream framing; see *Independent comparison*.)
 - **Raw C0 control characters inside strings are rejected by the lexer**, which is one of the two behaviours RFC
   8259 §7 allows ("may be rejected without further processing"); the alternative is accepting them and reporting a
-  syntax error later. Lexical rejection is chosen so the failure carries the exact byte offset of the offending
-  scalar. Python's `strict=True` agrees; `strict=False` does not.
+  syntax error later. Note what the diagnostic position actually is: a lexical failure reports the span of the token
+  the scanner could not produce, so `{"a": "b␀c"}` fails at the string's opening quote (6..7), *not* at the
+  offending control byte. Python's `strict=True` agrees with rejecting; `strict=False` does not.
 - **Duplicate object member names are accepted as syntax.** RFC 8259 §4 explicitly leaves the treatment of
   duplicates to the implementation, so this description does not decide it. Both oracles accept and apply
   last-wins, but that is an *oracle habit*, not evidence about the language. A consumer needing uniqueness must
@@ -132,11 +136,46 @@ and reusing it would collapse the two independent implementations that make the 
 
 ## Independent comparison
 
-`scripts/check_json_oracle.py` (repository root) runs, for every fixture: Python `json.loads(..., strict=True)`,
-`jq -e .`, and the corpus expectation, and asserts a named verdict per fixture — including the documented
-divergences (form-feed strictness, BOM, escaped lone surrogate, duplicate-key semantics). Divergences are asserted
-by name, so a future oracle or description change that silently flips one of them fails the script instead of
-quietly changing the profile. Neither oracle reports byte spans, so span evidence is Pyglot-side only.
+`scripts/check_json_oracle.py` compares, for every fixture: the corpus claim, Pyglot's own verdict as reported by
+the pinned corpus runner (so the description is consumed by the real scanner and parser, not by a reimplementation),
+Python `json.loads(..., strict=True)` and `jq empty`. Every disagreement has to appear in the script's
+`DOCUMENTED_DIVERGENCES` table **together with the verdict the host is expected to produce**, and a documented
+divergence that stops reproducing also fails the script: divergences are asserted, never ignored, so a host upgrade
+that quietly changes strictness breaks the script instead of silently redefining the profile.
+
+Measured host behaviour (jq 1.8.2, CPython 3.14):
+
+| Input | Pyglot | Python | jq | Resolution |
+|---|---|---|---|---|
+| `U+FEFF` + `{}` | reject | reject | accept | profile follows RFC 8259 §8.1; jq skips the BOM |
+| `01`, `+1` | reject | reject | accept | jq's number lexer is lenient; RFC 8259 §6 has neither form |
+| `null true` | reject | reject | accept | **jq input is a stream of JSON texts** — two legal documents, not one illegal one: a framing difference, not a grammar disagreement |
+| (empty input) | reject | reject | accept | the same framing in the other direction: an empty stream holds zero texts and jq calls that a success, while RFC 8259 requires one text to be present |
+| `"\ud800"` | accept | accept | reject | jq layers a surrogate well-formedness policy on top of the grammar |
+| `{"a":1,"a":2}` | accept | accept (last wins) | accept (last wins) | duplicate handling is mapping-construction policy (RFC 8259 §4); oracle agreement here is not evidence about semantics |
+| U+000C between tokens | reject | reject (both `strict` modes) | reject | agreement; the "form feed is JSON whitespace" idea comes from ECMA-262's *Whitespace* production |
+| `false`, `null` as whole documents | accept | accept | accept, but only with `jq empty` | `jq -e .` exits 1 when the last output value is `false` or `null`, so `-e` answers a different question than recognition |
+
+Two invocation traps are encoded in the script instead of left to memory: `jq -e .` conflates a null/false *result*
+with a parse failure, and handing an oracle a file argument instead of stdin makes it report an unrelated I/O error
+as a parse error. Fixture bytes go to stdin so all three tools see identical bytes. Neither oracle reports byte
+spans, so span evidence stays Pyglot-side.
+
+### Real parser consumption
+
+The Pyglot core ships no command-line front end: its workspace declares no `[[bin]]`, and its `json` example calls a
+handwritten parser instead of loading a description. Recognition evidence therefore runs through `pyglot-lab`, the
+one consumer that loads an authored grammar+lexer pair and drives the real scanner and parser over a corpus:
+
+```sh
+pyglot-lab corpus languages/json/corpus.json                       # 29 passed, 0 failed
+pyglot-lab parse  languages/json/grammar.pyglot --lexer languages/json/lexer.lex --input <file> --format json
+```
+
+The pinned revision is declared once, in `tools/pyglot-pin.json`. What a core CLI still needs — the loader API is
+already sufficient — is a *language source* that resolves `json` (or `json@rfc8259+ecma404-2nd`) to a directory of
+this collection, manifest-driven loading of the `entry.grammar` / `entry.lexer` roles instead of two hand-supplied
+paths, and a `--language` flag on a parse/query binary.
 
 ## Provenance and license
 

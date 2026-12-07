@@ -75,6 +75,10 @@ ALLOWED_TOP_LEVEL = {".git", ".jj", ".gitignore", "AGENTS.md", "README.md", "LIC
 # SPDX id -> the license-text file name this repository uses for it.
 LICENSE_FILES = {"MIT": "LICENSE-MIT", "Apache-2.0": "LICENSE-APACHE"}
 CASE_FIELDS = {"name", "input", "accepted", "failure_kind", "span"}
+# A description that declares part of its language out of scope names the runner manifest
+# holding those cases, the directory they live in, and why they are gaps rather than invalid
+# inputs. See validate_coverage_gaps for the claim this separation preserves.
+GAP_DECLARATION_FIELDS = {"manifest", "fixture_directory", "note"}
 MANIFEST_PATH_FIELDS = [("entry", "grammar"), ("entry", "lexer"), ("corpus",), ("coverage",)]
 # Internal coordination and host layout must never appear in a published description.
 FORBIDDEN_PUBLIC_TEXT = ["_agent-workspaces", "Downloads/", "/home/", "pyglot-language-inventory",
@@ -293,6 +297,115 @@ def validate_corpus(language_dir: Path, manifest: dict) -> None:
     check(invalid_count > 0, f"{where}: the corpus rejects inputs, not only accepts them")
 
 
+def validate_coverage_gaps(language_dir: Path, manifest: dict) -> None:
+    """Validate the declared-unsupported declaration and the runner manifest behind it.
+
+    `coverage_gaps` is optional: a description whose grammar covers its entire profile
+    declares none. When present, the separation of claims is enforced structurally. A gap
+    case is *valid source-language input that this profile rejects*; a conformance corpus
+    case is an input whose validity the corpus itself asserts. Mixing them would let a
+    description look conformant by moving real programs into the invalid column, so a gap
+    case may not live in `corpus.json`, may not assert `accepted: true`, and may not share
+    a fixture file with a conformance case.
+    """
+    declaration = manifest.get("coverage_gaps")
+    unsupported = language_dir / "fixtures" / "unsupported"
+    if declaration is None:
+        stray = sorted(path.name for path in unsupported.glob("*")) if unsupported.is_dir() else []
+        check(not stray, f"{rel(language_dir / MANIFEST)}: fixtures/unsupported/ holds {stray} but the manifest "
+                         "declares no coverage_gaps: an unsupported fixture that nothing runs is unverified")
+        return
+
+    where = f"{rel(language_dir / MANIFEST)}: coverage_gaps"
+    if not check(isinstance(declaration, dict), f"{where}: is an object"):
+        return
+    check(set(declaration) == GAP_DECLARATION_FIELDS,
+          f"{where}: keys are exactly {sorted(GAP_DECLARATION_FIELDS)} (got {sorted(declaration)})")
+    note = declaration.get("note")
+    check(isinstance(note, str) and len(note.strip()) >= 40,
+          f"{where}: note explains why these inputs are gaps rather than invalid inputs")
+
+    gaps_name = declaration.get("manifest")
+    if not check(isinstance(gaps_name, str) and gaps_name.endswith(".json"),
+                 f"{where}: manifest names a JSON runner manifest (got {gaps_name!r})"):
+        return
+    check(gaps_name != CORPUS,
+          f"{where}: manifest is a separate file from {CORPUS}: gap cases and conformance cases assert different claims")
+    if not validate_path(language_dir, gaps_name, f"{where}: manifest"):
+        return
+
+    directory = declaration.get("fixture_directory")
+    if not check(isinstance(directory, str) and directory and not directory.startswith("/")
+                 and ".." not in Path(directory).parts,
+                 f"{where}: fixture_directory is a traversal-free relative path (got {directory!r})"):
+        return
+    directory_path = language_dir / directory
+    if not check(directory_path.is_dir() and not directory_path.is_symlink(),
+                 f"{where}: fixture_directory exists as a directory ({directory})"):
+        return
+
+    gaps_path = language_dir / gaps_name
+    try:
+        gaps = json.loads(gaps_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        check(False, f"{rel(gaps_path)}: parses as JSON ({error})")
+        return
+    where = rel(gaps_path)
+    check(set(gaps) == {"grammar", "lexer", "cases"},
+          f"{where}: keys are exactly grammar, lexer, cases (got {sorted(gaps)})")
+    check(gaps.get("grammar") == manifest["entry"]["grammar"] and gaps.get("lexer") == manifest["entry"]["lexer"],
+          f"{where}: grammar and lexer agree with the manifest entry")
+
+    cases = gaps.get("cases")
+    if not check(isinstance(cases, list) and len(cases) > 0, f"{where}: cases is a non-empty list"):
+        return
+
+    conformance_inputs = {(language_dir / case["input"]).resolve()
+                          for case in (json.loads((language_dir / CORPUS).read_text(encoding="utf-8"))["cases"]
+                                       if (language_dir / CORPUS).is_file() else [])
+                          if isinstance(case, dict) and isinstance(case.get("input"), str)}
+    names, inputs, kinds = [], [], set()
+    for index, case in enumerate(cases):
+        label = f"{where}: case[{index}]"
+        if not check(isinstance(case, dict), f"{label}: is an object"):
+            continue
+        unknown = set(case) - CASE_FIELDS
+        check(not unknown, f"{label}: no unknown fields (found {sorted(unknown)})")
+        if not check({"name", "input", "accepted"} <= set(case), f"{label}: name, input, accepted present"):
+            continue
+        name = case["name"]
+        names.append(name)
+        # The claim itself: valid input, rejected here, with the rejection pinned.
+        check(case["accepted"] is False,
+              f"{label} ({name}): a gap case asserts accepted=false -- a recognised construct belongs in the "
+              "conformance corpus, not here")
+        kind = case.get("failure_kind")
+        kinds.add(kind)
+        check(isinstance(kind, str) and kind in FAILURE_KINDS and kind not in FORBIDDEN_FAILURE_KINDS,
+              f"{label} ({name}): failure_kind is a rejection category and not {sorted(FORBIDDEN_FAILURE_KINDS)}")
+        span = case.get("span")
+        check(isinstance(span, dict) and set(span) == {"start", "end"}
+              and all(isinstance(v, int) and not isinstance(v, bool) for v in span.values())
+              and 0 <= span["start"] <= span["end"],
+              f"{label} ({name}): span pins where the gap is observed today")
+        if not validate_path(language_dir, case["input"], f"{label} ({name}): input"):
+            continue
+        resolved = (language_dir / case["input"]).resolve()
+        inputs.append(resolved)
+        check(inside(directory_path.resolve(), resolved),
+              f"{label} ({name}): input lives in fixture_directory {directory}")
+        check(resolved not in conformance_inputs,
+              f"{label} ({name}): the same fixture is also a conformance-corpus case; a file cannot assert both claims")
+
+    check(len(names) == len(set(names)), f"{where}: case names are unique")
+    check(len(inputs) == len(set(inputs)), f"{where}: each gap fixture is referenced once")
+    on_disk = {path.resolve() for path in directory_path.rglob("*") if path.is_file()}
+    check(set(inputs) == on_disk,
+          f"{where}: the gap cases and the files in {directory} are the same set "
+          f"(unreferenced {sorted(rel(language_dir / p) for p in on_disk - set(inputs))}, "
+          f"missing {sorted(rel(language_dir / p) for p in set(inputs) - on_disk)})")
+
+
 def validate_readme(language_dir: Path, manifest: dict) -> None:
     readme = language_dir / README
     where = rel(readme)
@@ -387,6 +500,7 @@ def main() -> int:
         ids.add(manifest["id"])
         licenses |= {part.strip() for part in re.split(r"\s+OR\s+", manifest["license"])}
         validate_corpus(language_dir, manifest)
+        validate_coverage_gaps(language_dir, manifest)
         validate_readme(language_dir, manifest)
 
     validate_layout_and_licenses(language_dirs, licenses)

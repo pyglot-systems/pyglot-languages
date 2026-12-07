@@ -28,13 +28,16 @@ Static validation of the whole collection, then recognition evidence from the pi
 ```sh
 python3 scripts/validate_collection.py
 pyglot-lab corpus languages/<language>/corpus.json
+python3 scripts/check_json_oracle.py
 ```
 
 `scripts/validate_collection.py` deterministically validates metadata schema conformance, corpus presence,
 provenance fields, duplicate-description checks and corpus hygiene; failing validation blocks integration.
 `pyglot-lab` is the runner that consumes a description through the real scanner and parser; build it from the
 revision declared in `tools/pyglot-pin.json`, the canonical pin declaration, which is the only place that revision
-is written down.
+is written down. `scripts/check_json_oracle.py` is the oracle differential: every host disagreement must be a
+named documented divergence, and a documented divergence that stops reproducing fails the run — divergences are
+asserted, never ignored.
 
 ## Development and integration workflow
 

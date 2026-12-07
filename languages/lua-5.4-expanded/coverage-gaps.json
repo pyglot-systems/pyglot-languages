@@ -1,0 +1,11 @@
+{
+  "grammar": "grammar.pyglot",
+  "lexer": "lexer.lex",
+  "cases": [
+    {"name": "long-bracket-string", "input": "fixtures/unsupported/long-bracket-string.lua", "accepted": false, "failure_kind": "unexpected_token", "span": {"start": 97, "end": 98}},
+    {"name": "long-comment", "input": "fixtures/unsupported/long-comment.lua", "accepted": false, "failure_kind": "unexpected_token", "span": {"start": 82, "end": 89}},
+    {"name": "interpreter-line", "input": "fixtures/unsupported/interpreter-line.lua", "accepted": false, "failure_kind": "unexpected_token", "span": {"start": 0, "end": 1}},
+    {"name": "call-chain-statement", "input": "fixtures/unsupported/call-chain-statement.lua", "accepted": false, "failure_kind": "unexpected_token", "span": {"start": 655, "end": 656}},
+    {"name": "parenthesized-call-statement", "input": "fixtures/unsupported/parenthesized-call-statement.lua", "accepted": false, "failure_kind": "unexpected_token", "span": {"start": 295, "end": 296}}
+  ]
+}
