@@ -66,6 +66,31 @@ language has more than one tracked profile (`languages/lua-5.4-expanded/`). A la
 *content-self-contained*: the corpus manifest resolves the grammar, lexer and every fixture relative to its own
 directory, with no parent traversal, so a single directory can be vendored without breaking its tests.
 
+## Consumers
+
+`consumers/<name>/` holds small Rust crates that consume a description through the **public core API** to demonstrate
+recognition of something the description itself cannot carry. The category exists because that evidence has to live
+somewhere: it belongs neither in a language directory (it is not part of a description) nor in the core (it is not
+general-purpose). The current member is `consumers/lua-long-bracket`, which acquires long-bracket tokens for
+`languages/lua-5.4-expanded`.
+
+A consumer is a **demonstration with tests**, and the boundary is the point of it:
+
+* no lexer modes, no language semantics, no core hooks, no second scanner abstraction, and no bounded approximation of
+  a construct the description declares out of scope;
+* it depends on the core by the git revision declared in `tools/pyglot-pin.json`, which `validate_collection.py`
+  compares against the crate's own dependency declaration so the pin stays declared in exactly one place; a generated
+  `Cargo.lock` is ignored, never tracked;
+* it carries a `README.md` stating what it establishes, the acquire/commit boundary its code encodes, and what the
+  exercise measured about the public API. Where an experiment shows the public API cannot express something, the answer
+  is that written contract requirement — reported to the component owner, not worked around inside the core or patched
+  with a language-specific hook;
+* it must not be the only evidence for a language claim: the description's corpus and oracle differential stay
+  authoritative for what the language is, and a consumer only shows how a host can consume a declared gap.
+
+Verification runs separately from the runner evidence because it needs a Rust toolchain instead of the pinned binary:
+`cargo test --manifest-path consumers/lua-long-bracket/Cargo.toml` from the repository root (see `AGENTS.md`).
+
 ## Migration record
 
 (Records each migration: source owner, target directory, corpus evidence, disposition of the former copy.)

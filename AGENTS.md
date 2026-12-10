@@ -33,6 +33,15 @@ python3 scripts/check_json_oracle.py
 python3 scripts/check_lua_oracle.py
 ```
 
+Consumer crates are verified separately, because they need a Rust toolchain rather than the pinned runner:
+
+```sh
+cargo test --manifest-path consumers/lua-long-bracket/Cargo.toml
+```
+
+Their tests are acquisition evidence for a declared coverage gap, not additional conformance cases: see
+`docs/collection-policy.md` ("Consumers") for what may and may not live under `consumers/`.
+
 `scripts/validate_collection.py` deterministically validates metadata schema conformance, corpus presence,
 provenance fields, duplicate-description checks and corpus hygiene; failing validation blocks integration.
 `pyglot-lab` is the runner that consumes a description through the real scanner and parser; build it from the
