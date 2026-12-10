@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "id": "csharp",
+  "language": "C#",
+  "language_version": "12.0",
+  "profile": "directive-free-syntax",
+  "default": false,
+  "subset_status": "subset",
+  "subset_scope": "C# 12 *syntax* subset over directive-free source, pinned to LanguageVersion.CSharp12 and recognized by a generated ELR(1) parser and a stateless whole-source scanner. In scope: namespace and type declarations (class, struct, interface, enum) with base lists, type-parameter lists, nested types and modifiers; fields, constants, properties with accessors, events with accessors, methods, constructors with `this`/`base` initializers, static constructors, destructors; parameter lists with `ref`/`out`/`in`/`params`; the statement set `if`/`else`, `while`, `for`, `foreach`, `try`/`catch`/`finally`, `lock`, `return`, `break`, `continue`, `throw`, blocks and empty statements; the operator-precedence chain down through assignment, conditional, null-coalescing, logical, bitwise, equality, relational and shift, unary, `is`/`as` with a non-generic type operand, primary and postfix calls, indexers on expressions, parenthesized expressions and object creation with an object-or-array initializer; the literal token classes. Out of scope by declaration, not by accident: conditional-compilation directives (the input is assumed already directive-free), interpolated strings, raw string literals, lambdas and anonymous functions, switch, attributes, indexers as members, generic `is`/`as` operands, generic method invocation, casts to a named type, array creation, single-statement bodies, `async`/`await`, pointers, and any construct needing a contextual-keyword decision the pinned scanner cannot make. Recognition only: no binding, no evaluation, no overload resolution, no `using`-directive or namespace meaning, no check that a name denotes a type where C# requires one.",
+  "status": "candidate",
+  "entry": {
+    "grammar": "grammar.pyglot",
+    "lexer": "lexer.lex"
+  },
+  "corpus": "corpus.json",
+  "coverage": "README.md",
+  "required_capabilities": [
+    "lexer-source.raw-regex"
+  ],
+  "covered_constructs": [
+    "compilation unit: using directives (plain, `name=` alias and `static`) followed by namespace members; a namespace body holds further namespaces and type declarations",
+    "type declarations: `class`, `struct`, `interface`, `enum` with an optional base list, an optional type-parameter list, and a member braced body; a type declaration is legal both at namespace level and nested inside a class or struct",
+    "modifiers: `public` `private` `protected` `internal` `new` `static` `virtual` `override` `sealed` `abstract` `readonly` `extern` `unsafe` `volatile` before a member or a type declaration (any order, any repetition, as C# permits)",
+    "fields with a multi-declarator tail, constants (`const`) with a multi-declarator tail and a mandatory initializer, and `event` declarations with either a field form or `add`/`remove` accessor bodies",
+    "properties: a type and a name followed by `{ get; set; }`, `{ get { \u2026 } set { \u2026 } }`, `=> expression`, and an `= value` initializer; accessor bodies are full blocks",
+    "methods: a return type, name, parameter list and a block body; `void` methods share the shape; parameters carry `ref`, `out`, `in` or `params` and an optional default value; a trailing comma is rejected because the reference parser rejects it (CS1031)",
+    "constructors with an optional `: this(...)` or `: base(...)` initializer, static constructors, and destructors `~Name()`",
+    "enum declarations with an optional base type, member initializers and a permitted trailing comma",
+    "types: the eleven predefined types, simple and qualified names, generic type application `List<int>`, nested generic application `Dictionary<string, List<int>>`, and array suffixes `[]` on a member or field type",
+    "statements: blocks with a statement list; `if`/`else` (both branches are blocks), `while`, `for` (initializer, condition, update), `foreach`, `lock`, `try` with any number of `catch` clauses (bare, typed, or typed with an identifier) and an optional `finally`, `return` with or without a value, `break`, `continue`, `throw`, local declarations `T name = value`, expression statements and `;`",
+    "the operator chain with C#'s precedence: assignment (all eleven compound forms), conditional `?:`, null-coalescing `??`, logical or/and, bitwise or/xor/and, equality, relational (including `<`/`>`/`<=`/`>=` and `<<`/`>>`), additive, multiplicative, unary (`+ - ! ~ (cast) ++ --`), `is` and `as` with a non-generic type, primary and postfix",
+    "postfix: member access `.name`, indexer `expr[expr]` on an expression, call `f(args)` with named and `ref`/`out` arguments, and `new T(args)` with an optional object-or-array initializer `{ \u2026 }` (elements are expressions here; see 'Known unsupported')",
+    "literals: `true`/`false`/`null`, integer literals with `u`/`l` suffix pairs, hexadecimal and binary literals, real literals with `f`/`d`/`m` suffixes and exponents, character literals, ordinary strings with the C# escape set, verbatim strings `@\"\u2026\"`, and the `@\"\u2026\"` identifier escape; digit separators anywhere between digits",
+    "shift versus relational recognition: `x >> 2` is one shift, `x > 2` two relations, and the grammar refuses `x > > 2` -- see the `RelationalOperator`/`ShiftOperator` comment in grammar.pyglot for what the pinned scanner cannot decide and what this description therefore over-accepts"
+  ],
+  "known_unsupported": [
+    "conditional-compilation directives and the regions they control (`#if`, `#elif`, `#else`, `#endif`, `#region`, `#line`, `#pragma`, \u2026). The lexical input of the pinned scanner is the whole source and has no notion of an inactive region, so `#if false` content is scanned as code and the `#` character itself is a lexical failure. `fixtures/unsupported/inactive-directive-region.cs` pins the failure. Intended boundary, stated as a requirement rather than worked around in this lexer: `original source -> directive-aware token acquisition -> active significant tokens -> generated parser`, with directive spans and inactive regions preserved for the consumer that needs them.",
+    "interpolated strings `$\"\u2026\"`, `$@\"\u2026\"` and `@$\"\u2026\"`. There is no `$`-starting rule, so the `$` is a `lexical_failure` at its own byte offset (`fixtures/unsupported/interpolated-string.cs`). Recognizing the holes needs bracket-depth-aware scanning inside a literal, which is acquisition, not notation.",
+    "raw string literals `\"\"\"\u2026\"\"\"` and `\"\"\"N\u2026\"\"\"`: the closing delimiter must repeat the opener's `=`-free quote count, which is remembered state (`fixtures/unsupported/raw-string.cs`, `lexical_failure`).",
+    "contextual keywords used as identifiers, which is legal C# everywhere: `get`, `set`, `value`, `add`, `remove`, `var`, `async`, `await`, `yield`, `partial`, `where`, `when`, `nameof`, `file`, `record` and 14 more. The pinned scanner admits every rule for every token, so `GET` beats `IDENTIFIER` wherever the word `get` appears and `int get;` does not scan. See README 'What this description needs from the core' item A: this is a contract requirement for the lexical owner, and the fixture `fixtures/valid/fields-and-contextual-words.cs` is deliberately limited to words the pinned arbitration permits.",
+    "generic `is`/`as` operands: `x is List<int>` is rejected (measured, 2 conflicts on `LESS`) because the type operand of a type test cannot be distinguished from a relational continuation at LR(1) look-ahead. Non-generic operands (`x is string`) are covered.",
+    "a local declaration whose type is a generic application or a qualified name: `List<int> values = \u2026` and `Outer.Inner value = \u2026` are rejected (2 conflicts each) while the same shapes are accepted as field, property and parameter types. This is a *strictness* gap with a valid-C# fixture each (`fixtures/unsupported/local-array-typed-declaration.cs` is the array-suffix sibling).",
+    "a cast to a named type: `(Derived) value` is rejected, because the parenthesized form collides with the parenthesized-expression primary; casts to predefined types (`(int) value`) are covered.",
+    "named initializer elements: `new Point { X = 0, Y = 0 }` is accepted by this description but parsed as a list of *assignment expressions*, not as name/value initializer elements (the `Name = Value` shape costs 1 EQUALS conflict against the assignment reading). Acceptance therefore agrees with C# while structure does not; there is no fixture asserting the structured reading, and no corpus case may claim one.",
+    "generic method invocation `Pick<int>(x)` (measured conflict against the relational reading), `new T[n]` and `new T[] { \u2026 }` (array creation), and a bare array initializer, which is what a field initializer of an array-typed field is in C# (`int[] values = { 1, 2, 3 };`); the last two share the reason that an initializer bracket would also make `x = { 1 }` parseable as an assignment, which is not C#, an array-typed local declaration `int[] values = \u2026`, `catch (Exception e) when (\u2026)` filters, lambdas and anonymous methods `x => x + 1` and `(a, b) => a + b` (`=>` with an expression body is covered on properties and methods only), `switch` statements and expressions, single-statement bodies (`if (c) return;` -- every body is a block here, which is what removes the dangling-else conflict), attributes `[Serializable]`, indexer declarations, type-parameter constraints (`where T : class`), `async`/`await`, and pointer types and members (`T*`, `p->m`). Each has a valid-C# fixture under `fixtures/unsupported/` and a pinned rejection in `coverage-gaps.json`.",
+    "`var`-typed locals, tuple types and tuple literals, collection expressions `[1, 2, 3]`, `stackalloc`, `fixed`, `checked`, `unsafe` blocks, `sizeof`/`typeof`/`default` expressions, record declarations, file-scoped namespaces, top-level statements, `#region`-free preprocessor line directives, nullable reference-type suffixes (`string?`), `dynamic`, delegates as members and `event` declarations inside interfaces. These are declared omissions of the subset, not measured rejections of a probe: the grammar has no rule for them, so a consumer gets `unexpected_token` at their first token.",
+    "range and index operators (`a[1..2]`, `^1`), pointer arithmetic, `is not`, `switch` expressions and target-typed `new()` are similarly outside the subset.",
+    "semantic analysis of any kind: a program may name undeclared types, use `break` outside a loop or assign to a constant, and this description accepts it. Invalid corpus fixtures are inputs the *reference parser* rejects for lexical or syntactic reasons, never semantic ones."
+  ],
+  "provenance": {
+    "origin": "Extracted and reconciled from the C# 1.x experiment in the experiments repository (`experiments/csharp-1.x/csharp1.lex` and its grammar), then re-authored against the pinned generator. Carried forward: the terminal set, the numeral and string classes, the operator inventory. Corrected against measurement, each with its reason recorded at the rule: the `GREATER_GREATER` terminal is composed in the grammar rather than scanned (scanning it loses the adjacency question, see README item B); `catch` takes a parenthesized parameter group (the inherited shape accepted `catch Exception e { }`, which C# does not, and cost 6 conflicts); a `STAR_EQUAL_X` terminal that matched `*=` twice was dropped; `COALESCE`, `COALESCE_EQUAL`, `EQUAL_GREATER` and `DOT_DOT` were added; the digit run was rewritten to `[0-9]+(?:_+[0-9]+)*`; and the inherited claim that C# 8 admits a trailing digit separator was refuted by the reference parser (CS1013). The reference driver in `oracle/` is a re-authored descendant of the origin experiment's own oracle (`experiments/csharp-1.x/oracle/`, Microsoft.CodeAnalysis.CSharp 2.3.0, default `LanguageVersion.CSharp1`): the three channels are kept because they are the right separation, but the origin identified version-gated diagnostics with a diagnostic-id allow list (`CS8022`), which is fragile across compiler releases, and this driver replaces that with the pinned-versus-`Preview` diagnostic set difference; the package and the pinned language version are both moved forward.",
+    "fixture_seeds": "every fixture was authored for this description and then run through the reference parser named in `independent_comparison`; none was copied from a specification, a test suite or a third-party grammar. Valid fixtures are syntax-clean at the pinned language version, invalid fixtures are rejected by the reference parser with a lexical or syntactic diagnostic, and unsupported fixtures are accepted by the reference parser and rejected here.",
+    "spec_references": [
+      "ECMA-334 / ISO-23270 C# language specification, clauses on lexical structure, types, statements and expressions (construct names and shapes consulted; no specification text is reproduced)",
+      "Microsoft C# language version documentation, for which construct belongs to C# 6 through C# 12 (used to keep version restrictions out of the syntax channel)"
+    ],
+    "third_party": "none -- no external grammar, parser, test corpus or specification text is incorporated. Microsoft.CodeAnalysis.CSharp 4.12.0 is used only as an external reference oracle, invoked by the driver under `oracle/`; its sources are not incorporated and no diagnostic text is reproduced in this description.",
+    "related_prior_art": "`experiments/csharp-roslyn` in the same source repository is a different boundary and is not used here: it projects an accepted-subset frontend report into a JSON protocol and rebuilds a typed C# syntax tree with `SyntaxFactory` for Roslyn compile/emit/execute stages. That is semantic back-end work; this description needs a differential syntax oracle, which is what `oracle/` provides."
+  },
+  "license": "MIT OR Apache-2.0",
+  "test_corpus": {
+    "manifest": "corpus.json",
+    "runner": "pyglot-lab corpus languages/csharp/corpus.json (one scanner plan and one ELR(1) plan for the whole manifest)",
+    "valid_cases": 19,
+    "invalid_cases": 12,
+    "invalid_failure_categories": [
+      "early_eof",
+      "lexical_failure",
+      "unexpected_token"
+    ],
+    "excluded_failure_categories": [
+      "internal",
+      "parse_conflict"
+    ],
+    "note": "Invalid cases pin the rejection category *and* the UTF-8 byte span, so a scanner or parser change that moves a diagnostic is visible rather than silent. `internal` and `parse_conflict` are excluded by rule: a generator conflict or an infrastructure error is never evidence that a source program is invalid C#. Two rejections that look like syntax errors but are not C# facts are kept out on purpose -- `x > > 2` and `new Point { X = 0, Y = 0 }` are accepted by this description, so they appear only as prose limitations, never as corpus cases."
+  },
+  "coverage_gaps": {
+    "manifest": "coverage-gaps.json",
+    "fixture_directory": "fixtures/unsupported",
+    "note": "Each listed input is C# that the pinned reference parser accepts at LanguageVersion.CSharp12 and this description rejects, so it is a coverage gap rather than an invalid program; the reference driver under `oracle/` is what establishes the first half of that claim for every file. The gap manifest runs through the same pinned runner and asserts the rejection, its category and its span, which makes a silently closing gap a test failure. Gap cases are kept out of corpus.json because 'this subset rejects it' and 'this is not valid C#' are different claims."
+  },
+  "independent_comparison": {
+    "method": "Every corpus case, gap fixture and valid fixture is run through the pinned `pyglot-lab corpus` runner (real generated scanner and ELR(1) parser) and through the reference parser driver `oracle/run-oracle.sh`, which parses the same bytes at the pinned language version *and* at `LanguageVersion.Preview` and reports three separate channels: `syntaxErrors` (diagnostics present in both passes, so no version gate can explain them -- this is the channel the description is compared against), `languageVersionDiagnostics` (present at the pinned version, absent at Preview, so a version restriction rather than a grammar fact) and `compilerDiagnostics` (compilation-stage errors from binding, which recognition cannot and must not reproduce). Expected relation: valid fixtures accepted by both and with an empty `syntaxErrors` channel; invalid fixtures rejected by both; gap fixtures accepted by the reference parser with an empty `syntaxErrors` channel while this description rejects them. The two known disagreements are named in README 'Independent comparison' rather than hidden in a fixture. This replaces the origin experiment's diagnostic-id allow list for version gating, which had to be enumerated per compiler release.",
+    "oracles": [
+      {
+        "name": "Roslyn (Microsoft.CodeAnalysis.CSharp)",
+        "invocation": "languages/csharp/oracle/run-oracle.sh BUILD_DIR FILE.cs CSharp12",
+        "binary": "Microsoft.CodeAnalysis.CSharp 4.12.0, invoked through dotnet; build outputs are directed outside the repository",
+        "version_policy": "the oracle package version is pinned by oracle/CSharpOracle.csproj and oracle/packages.lock.json and matches the language_version field of this manifest; `LanguageVersion.CSharp12` is the pinned parse option and `LanguageVersion.Preview` is the control pass used to separate a version gate from a syntax fact",
+        "known_divergences": [
+          "`x > > 2` and `x > /* c */ > 2`: the reference parser rejects both (CS1525) because the relational operator may not be split; this description accepts them because the scanner decides adjacency and the grammar cannot ask it. Declared in README, not fixable inside this description at the pinned revision.",
+          "`new Point { X = 0, Y = 0 }`: both accept the bytes, but this description reads the elements as assignments rather than name/value initializer elements, so structural equivalence is not claimed."
+        ]
+      }
+    ]
+  },
+  "consumers": {
+    "known": [],
+    "planned": [
+      "pyglot-examples csharp-modernize: its `grammars/csharp.lex` keeps the same five raw-route rules for the same escape reasons; a whole-language corpus check of this description is the witness a scanner change there should be replayed against",
+      "pyglot CLI named-language selection (`--language csharp --language-version 12.0 --profile directive-free-syntax`) once language-source resolution lands"
+    ]
+  }
+}

@@ -1,0 +1,221 @@
+{
+  "grammar": "grammar.pyglot",
+  "lexer": "lexer.lex",
+  "cases": [
+    {
+      "name": "constant-and-readonly",
+      "input": "fixtures/valid/constant-and-readonly.cs",
+      "accepted": true
+    },
+    {
+      "name": "constructors",
+      "input": "fixtures/valid/constructors.cs",
+      "accepted": true
+    },
+    {
+      "name": "digit-separators",
+      "input": "fixtures/valid/digit-separators.cs",
+      "accepted": true
+    },
+    {
+      "name": "enum-with-base",
+      "input": "fixtures/valid/enum-with-base.cs",
+      "accepted": true
+    },
+    {
+      "name": "escaped-identifier",
+      "input": "fixtures/valid/escaped-identifier.cs",
+      "accepted": true
+    },
+    {
+      "name": "event-accessors",
+      "input": "fixtures/valid/event-accessors.cs",
+      "accepted": true
+    },
+    {
+      "name": "expressions-operators",
+      "input": "fixtures/valid/expressions-operators.cs",
+      "accepted": true
+    },
+    {
+      "name": "fields-and-contextual-words",
+      "input": "fixtures/valid/fields-and-contextual-words.cs",
+      "accepted": true
+    },
+    {
+      "name": "interface-and-struct",
+      "input": "fixtures/valid/interface-and-struct.cs",
+      "accepted": true
+    },
+    {
+      "name": "literals-and-numerals",
+      "input": "fixtures/valid/literals-and-numerals.cs",
+      "accepted": true
+    },
+    {
+      "name": "modifiers-and-members",
+      "input": "fixtures/valid/modifiers-and-members.cs",
+      "accepted": true
+    },
+    {
+      "name": "nested-generics",
+      "input": "fixtures/valid/nested-generics.cs",
+      "accepted": true
+    },
+    {
+      "name": "nested-types",
+      "input": "fixtures/valid/nested-types.cs",
+      "accepted": true
+    },
+    {
+      "name": "object-creation",
+      "input": "fixtures/valid/object-creation.cs",
+      "accepted": true
+    },
+    {
+      "name": "parameters-and-arguments",
+      "input": "fixtures/valid/parameters-and-arguments.cs",
+      "accepted": true
+    },
+    {
+      "name": "property-accessors",
+      "input": "fixtures/valid/property-accessors.cs",
+      "accepted": true
+    },
+    {
+      "name": "shift-and-relational",
+      "input": "fixtures/valid/shift-and-relational.cs",
+      "accepted": true
+    },
+    {
+      "name": "statements-blocks",
+      "input": "fixtures/valid/statements-blocks.cs",
+      "accepted": true
+    },
+    {
+      "name": "using-and-namespace",
+      "input": "fixtures/valid/using-and-namespace.cs",
+      "accepted": true
+    },
+    {
+      "name": "double-semicolon-member",
+      "input": "fixtures/invalid/double-semicolon-member.cs",
+      "accepted": false,
+      "failure_kind": "unexpected_token",
+      "span": {
+        "start": 113,
+        "end": 114
+      }
+    },
+    {
+      "name": "doubled-separator-parameters",
+      "input": "fixtures/invalid/doubled-separator-parameters.cs",
+      "accepted": false,
+      "failure_kind": "unexpected_token",
+      "span": {
+        "start": 112,
+        "end": 113
+      }
+    },
+    {
+      "name": "missing-initializer",
+      "input": "fixtures/invalid/missing-initializer.cs",
+      "accepted": false,
+      "failure_kind": "unexpected_token",
+      "span": {
+        "start": 80,
+        "end": 81
+      }
+    },
+    {
+      "name": "nested-generic-unclosed",
+      "input": "fixtures/invalid/nested-generic-unclosed.cs",
+      "accepted": false,
+      "failure_kind": "unexpected_token",
+      "span": {
+        "start": 124,
+        "end": 128
+      }
+    },
+    {
+      "name": "reserved-word-as-field-name",
+      "input": "fixtures/invalid/reserved-word-as-field-name.cs",
+      "accepted": false,
+      "failure_kind": "unexpected_token",
+      "span": {
+        "start": 209,
+        "end": 214
+      }
+    },
+    {
+      "name": "reserved-word-as-name",
+      "input": "fixtures/invalid/reserved-word-as-name.cs",
+      "accepted": false,
+      "failure_kind": "unexpected_token",
+      "span": {
+        "start": 65,
+        "end": 70
+      }
+    },
+    {
+      "name": "shift-as-two-relations",
+      "input": "fixtures/invalid/shift-as-two-relations.cs",
+      "accepted": false,
+      "failure_kind": "unexpected_token",
+      "span": {
+        "start": 164,
+        "end": 166
+      }
+    },
+    {
+      "name": "trailing-comma-arguments",
+      "input": "fixtures/invalid/trailing-comma-arguments.cs",
+      "accepted": false,
+      "failure_kind": "unexpected_token",
+      "span": {
+        "start": 212,
+        "end": 213
+      }
+    },
+    {
+      "name": "trailing-comma-parameters",
+      "input": "fixtures/invalid/trailing-comma-parameters.cs",
+      "accepted": false,
+      "failure_kind": "unexpected_token",
+      "span": {
+        "start": 246,
+        "end": 247
+      }
+    },
+    {
+      "name": "trailing-dot-real",
+      "input": "fixtures/invalid/trailing-dot-real.cs",
+      "accepted": false,
+      "failure_kind": "unexpected_token",
+      "span": {
+        "start": 310,
+        "end": 311
+      }
+    },
+    {
+      "name": "unclosed-class",
+      "input": "fixtures/invalid/unclosed-class.cs",
+      "accepted": false,
+      "failure_kind": "early_eof",
+      "span": {
+        "start": 117,
+        "end": 117
+      }
+    },
+    {
+      "name": "unterminated-string",
+      "input": "fixtures/invalid/unterminated-string.cs",
+      "accepted": false,
+      "failure_kind": "lexical_failure",
+      "span": {
+        "start": 93,
+        "end": 94
+      }
+    }
+  ]
+}

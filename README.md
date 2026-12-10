@@ -48,15 +48,16 @@ installed copy; the consumer's own configuration is not edited and the tested so
 
 ## Status
 
-Two descriptions, both `candidate`: content-complete with a corpus and an independent oracle, and not yet consumed
+Three descriptions, all `candidate`: content-complete with a corpus and an independent oracle, and not yet consumed
 outside this repository (the rungs and their promotion rules are in `docs/collection-policy.md`).
 
 | Description | Recognised | Tested | Declared unsupported | Oracle |
 |---|---|---|---|---|
 | [`languages/json/`](languages/json/README.md) | RFC 8259 / ECMA-404 2nd-edition syntax, in full | 41 corpus cases, 17 valid + 24 invalid | strict-by-policy items (BOM, duplicate-key policy, value decoding) | Python `json` (`strict=True`, non-standard constants refused via `parse_constant`) and `jq`, 12 named host divergences |
 | [`languages/lua-5.4-expanded/`](languages/lua-5.4-expanded/README.md) | expanded Lua 5.4 syntax: all control flow, calls and the full suffix/call chain, tables, multiple assignment, local attributes, the complete operator set | 28 corpus cases, 17 valid + 11 invalid, plus 7 gap cases | long-bracket strings and comments, the interpreter line, a statement beginning with a parenthesized call prefix, vertical-tab and form-feed trivia, compile-time context checks | PUC-Rio `luac5.4 -p`, 1 named divergence; **constrained** oracle — it compiles, so it also reports context and semantic errors |
+| [`languages/csharp/`](languages/csharp/README.md) | C# 12 syntax over directive-free source: declarations with generics and nested types, the statement set, the full operator chain, literals with digit separators | 51 cases, 19 valid + 12 invalid (category and byte span pinned) plus 20 declared-coverage-gap cases | conditional-compilation directives, interpolation, raw strings, contextual keywords, `switch`, lambdas, attributes, array creation, generic `is`/`as`, and two declared `>>`-adjacency over-acceptances | Microsoft.CodeAnalysis.CSharp 4.12.0 at `LanguageVersion.CSharp12` with a `Preview` control pass, 2 named divergences; **syntax-channel** oracle — compilation-stage diagnostics are ignored by design |
 
-Verification is the same for every description, and both oracles assert their divergences rather than tolerate them:
+Verification is the same for every description, and every oracle asserts its divergences rather than tolerate them:
 
 ```sh
 python3 scripts/validate_collection.py

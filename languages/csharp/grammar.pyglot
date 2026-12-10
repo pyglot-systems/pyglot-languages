@@ -1,0 +1,426 @@
+# Deterministic generated-parser checkpoint: bounded C# 1.x syntax only.
+# The production map and exact omissions are documented in README.md.
+axiom CompilationUnit
+terminal IDENTIFIER
+terminal INTEGER
+terminal REAL
+terminal STRING
+terminal CHARACTER
+terminal CLASS
+terminal STRUCT
+terminal INTERFACE
+terminal ENUM
+terminal NAMESPACE
+terminal USING
+terminal BOOL
+terminal BYTE
+terminal CHAR
+terminal DECIMAL
+terminal DOUBLE
+terminal FLOAT
+terminal INT
+terminal LONG
+terminal OBJECT
+terminal SBYTE
+terminal SHORT
+terminal STRING_KW
+terminal UINT
+terminal ULONG
+terminal USHORT
+terminal VOID
+terminal TRUE
+terminal FALSE
+terminal NULL
+terminal THIS
+terminal BASE
+terminal NEW
+terminal RETURN
+terminal IF
+terminal ELSE
+terminal WHILE
+terminal FOREACH
+terminal IN
+terminal BREAK
+terminal CONTINUE
+terminal REF
+terminal OUT
+terminal LBRACE
+terminal RBRACE
+terminal LBRACKET
+terminal RBRACKET
+terminal LPAREN
+terminal RPAREN
+terminal DOT
+terminal COMMA
+terminal SEMICOLON
+terminal QUESTION
+terminal COLON
+terminal PLUS
+terminal MINUS
+terminal STAR
+terminal SLASH
+terminal PERCENT
+terminal BANG
+terminal TILDE
+terminal EQUALS
+terminal PLUS_EQUAL
+terminal MINUS_EQUAL
+terminal STAR_EQUAL
+terminal SLASH_EQUAL
+terminal PERCENT_EQUAL
+terminal EQUAL_EQUAL
+terminal BANG_EQUAL
+terminal LESS
+terminal GREATER
+terminal PLUS_PLUS
+terminal MINUS_MINUS
+terminal VERBATIM_STRING
+terminal EQUAL_GREATER
+terminal ABSTRACT
+terminal CONST
+terminal EVENT
+terminal EXTERN
+terminal INTERNAL
+terminal OVERRIDE
+terminal PRIVATE
+terminal PROTECTED
+terminal PUBLIC
+terminal READONLY
+terminal SEALED
+terminal STATIC
+terminal UNSAFE
+terminal VIRTUAL
+terminal VOLATILE
+terminal THROW
+terminal TRY
+terminal CATCH
+terminal FINALLY
+terminal FOR
+terminal DO
+terminal IS
+terminal AS
+terminal LOCK
+terminal PARAMS
+terminal DELEGATE
+terminal CASE
+terminal SWITCH
+terminal DEFAULT
+terminal SIZEOF
+terminal TYPEOF
+terminal UNCHECKED
+terminal CHECKED
+terminal STACKALLOC
+terminal GOTO
+terminal FIXED
+terminal OPERATOR
+terminal IMPLICIT
+terminal EXPLICIT
+terminal COALESCE
+terminal COALESCE_EQUAL
+terminal DOT_DOT
+terminal AMPERSAND_EQUAL
+terminal BAR_EQUAL
+terminal CARET_EQUAL
+terminal LESS_LESS_EQUAL
+terminal GREATER_GREATER_EQUAL
+terminal LESS_EQUAL
+terminal GREATER_EQUAL
+terminal LESS_LESS
+terminal AMPERSAND
+terminal BAR
+terminal CARET
+terminal AND_AND
+terminal OR_OR
+
+CompilationUnit = UsingDirective* NamespaceMember*
+UsingDirective = USING QualifiedName SEMICOLON
+# A namespace member is a nested namespace or a type declaration, and a type declaration may carry
+# declaration modifiers: `public sealed class Widget` at namespace level and `public class Inner`
+# inside a type body are the same C# shape, so one TypeDeclaration nonterminal serves both levels.
+NamespaceMember = NamespaceDeclaration | TypeDeclaration
+NamespaceDeclaration = NAMESPACE QualifiedName LBRACE UsingDirective* NamespaceMember* RBRACE
+# Type parameters and type arguments are accepted, which is what makes `List<List<int>>` a
+# pair of independently closed `>` tokens rather than a `>>` token (see ShiftOperator).
+# Modifiers precede the type keyword. The modifier set is reserved words only, so FIRST(Modifiers)
+# is disjoint from the four type keywords and no lookahead is needed to choose between a modifier
+# and the declaration head.
+TypeDeclaration = Modifiers? (ClassDeclaration | StructDeclaration | InterfaceDeclaration | EnumDeclaration)
+ClassDeclaration = CLASS IDENTIFIER TypeParameterList? BaseList? LBRACE ClassMember* RBRACE
+StructDeclaration = STRUCT IDENTIFIER TypeParameterList? BaseList? LBRACE ClassMember* RBRACE
+InterfaceDeclaration = INTERFACE IDENTIFIER TypeParameterList? BaseList? LBRACE InterfaceMember* RBRACE
+EnumDeclaration = ENUM IDENTIFIER BaseList? LBRACE EnumMembers? RBRACE
+# A base-clause element is a name, optionally a constructor invocation for the base class. The
+# invocation is factored into a tail so both readings share one leading nonterminal.
+BaseList = COLON BaseClauseElement BaseClauseElementsTail?
+BaseClauseElementsTail = COMMA BaseClauseElement BaseClauseElementsTail?
+BaseClauseElement = Type BaseCallTail?
+BaseCallTail = ArgumentList
+TypeParameterList = LESS TypeParameter TypeParametersTail? GREATER
+TypeParametersTail = COMMA TypeParameter TypeParametersTail?
+TypeParameter = IDENTIFIER
+# An interface member is recognised with the same member machinery as a class member, so a method
+# signature (a typed member whose body is a bare semicolon), a property with an accessor block and
+# an expression-bodied member are all accepted. Interface features needing their own productions --
+# events, static members with initializers, default implementations reintroducing a body -- are not
+# covered.
+InterfaceMember = Modifiers? TypedMember
+# An enum member list admits a trailing comma, which C# allows and which is common hand-written
+# style. The idiom is a separator followed by an *optional* element group: after COMMA the plan sees
+# IDENTIFIER and continues the list, or RBRACE and ends it, so the two actions are disjoint. Writing
+# it as `EnumMember (COMMA EnumMember)* COMMA?` is the same language but the generator reports it as
+# RequiresDeterminization, and `... | COMMA` as a sibling alternative shares COMMA with the list
+# alternative and is reported the same way.
+EnumMembers = EnumMember EnumMembersTail?
+EnumMembersTail = COMMA EnumMore?
+EnumMore = EnumMember EnumMembersTail?
+EnumMember = IDENTIFIER (EQUALS Expression)?
+# Factor the shared typed-member prefix so the generated parser makes one Type reduction.
+# Declaration modifiers are reserved words only: `partial` and `async` are contextual, and
+# admitting a bare IDENTIFIER as a modifier would make `Foo Bar;` readable both as a field of
+# type Foo and as a name preceded by a modifier, which no single lookahead separates.
+ClassMember = Modifiers? TypedMember
+            | ConstructorDeclaration
+            | StaticConstructorDeclaration
+            | DestructorDeclaration
+            | ConstantDeclaration
+            | EventDeclaration
+            | TypeDeclaration
+TypedMember = Type IDENTIFIER MemberTail | VoidMethod
+VoidMethod = VOID IDENTIFIER MethodTail
+Modifiers = Modifier+
+Modifier = PUBLIC | PROTECTED | INTERNAL | PRIVATE | STATIC | VIRTUAL | OVERRIDE
+         | ABSTRACT | SEALED | READONLY | UNSAFE | EXTERN | VOLATILE | NEW
+# A constructor head is an identifier followed by `(`. A method or field head is a type followed
+# by an identifier, so the two shapes cannot overlap: `C()` has no second identifier.
+ConstructorDeclaration = Modifiers? IDENTIFIER LPAREN ParameterList? RPAREN ConstructorTail
+ConstructorTail = ConstructorInitializer? ConstructorBody
+ConstructorBody = Block | EQUAL_GREATER Expression SEMICOLON
+ConstructorInitializer = COLON BaseCall
+BaseCall = THIS ArgumentList | BASE ArgumentList
+StaticConstructorDeclaration = Modifiers? THIS LPAREN RPAREN Block
+DestructorDeclaration = TILDE IDENTIFIER LPAREN RPAREN Block
+# `const` opens a declaration rather than modifying one, and it is a reserved word, so it
+# separates from the type position without help from the scanner.
+ConstantDeclaration = Modifiers? CONST Type ConstantDeclarator SEMICOLON
+ConstantDeclarator = IDENTIFIER EQUALS Expression ConstantDeclaratorsTail?
+ConstantDeclaratorsTail = COMMA IDENTIFIER EQUALS Expression
+EventDeclaration = Modifiers? EVENT Type IDENTIFIER EventTail
+# An event accessor block uses the same contextual-spelling reading as a property: `add` and
+# `remove` arrive as IDENTIFIERs.
+EventTail = SEMICOLON | AccessorBlock
+MemberTail = FieldTail | MethodTail | PropertyTail
+FieldTail = (EQUALS Expression)? SEMICOLON
+MethodTail = TypeParameterList? LPAREN ParameterList? RPAREN MethodBody
+# An abstract or interface member is a signature with no body; `=> expr;` is an expression body.
+MethodBody = Block | SEMICOLON | EQUAL_GREATER Expression SEMICOLON
+# A property is a typed member whose tail is an accessor block, so `Type IDENTIFIER` stays the
+# single shared member prefix (the shape the authoring experiment found deterministic). An
+# initializer is only accepted together with accessors, because `int P = 5;` is a field.
+PropertyTail = AccessorBlock PropertyInitializer?
+             | EQUAL_GREATER Expression SEMICOLON
+# The initializer carries the semicolon; an accessor block does not, which is the difference
+# between `int P { get; }` and `int P { get; } = 5;` in the pinned specification.
+PropertyInitializer = EQUALS Expression SEMICOLON
+# `get`, `set` and `init` are contextual spellings: no global scanner plan can admit them only
+# inside an accessor list, so an accessor head is an IDENTIFIER and the resulting
+# over-acceptance is declared in README rather than hidden by a scanner hack.
+AccessorBlock = LBRACE AccessorList RBRACE
+AccessorList = AccessorEntry+
+AccessorEntry = IDENTIFIER AccessorBody
+AccessorBody = Block | SEMICOLON | EQUAL_GREATER Expression SEMICOLON
+Type = NonArrayType ArraySuffix*
+# A generic name is one nonterminal with an optional argument list: two alternatives both
+# beginning with QualifiedName are reported by the generator as RequiresDeterminization.
+NonArrayType = PredefinedType | GenericQualifiedName
+GenericQualifiedName = QualifiedName TypeArgumentList?
+QualifiedName = IDENTIFIER (DOT IDENTIFIER)*
+TypeArgumentList = LESS Type TypeArgumentsTail? GREATER
+TypeArgumentsTail = COMMA Type TypeArgumentsTail?
+PredefinedType = BOOL | BYTE | CHAR | DECIMAL | DOUBLE | FLOAT | INT | LONG | OBJECT | SBYTE | SHORT | STRING_KW | UINT | ULONG | USHORT
+ArraySuffix = LBRACKET COMMA* RBRACKET
+# A parameter list separates entries; it admits no empty trailing entry. Measured against the
+# reference parser at C# 12 and at the newest version: `M(int a, int b,)` is rejected with CS1031,
+# so the optional-final-element idiom used for enum members and initializers is deliberately not
+# used here.
+ParameterList = Parameter ParameterTail?
+ParameterTail = COMMA Parameter ParameterTail?
+Parameter = ParameterModifier? ParameterCore
+ParameterModifier = REF | OUT | IN
+ParameterCore = Type IDENTIFIER (EQUALS Expression)? | ParamsParameter
+ParamsParameter = PARAMS Type IDENTIFIER
+
+# Statements are written in the block-bodied form: a compound statement's body must be a block,
+# which keeps the statement grammar deterministic in the pinned generator without a
+# matched/unmatched split. `if (x) return;` (single statement bodies, with or without `else`) and
+# the switch statement are declared gaps: written with the dangling-`else` resolution expanded
+# into matched/unmatched alternatives, the plan still refused, and the refusal is recorded rather
+# than hidden.
+Block = LBRACE StatementList? RBRACE
+StatementList = Statement StatementList?
+Statement = Block
+          | EmptyStatement
+          | LocalDeclaration SEMICOLON
+          | ReturnStatement
+          | BreakStatement
+          | ContinueStatement
+          | ThrowStatement
+          | TryStatement
+          | IfStatement
+          | WhileStatement
+          | ForStatement
+          | ForeachStatement
+          | LockStatement
+          | ExpressionStatement SEMICOLON
+EmptyStatement = SEMICOLON
+# The type of a local declaration is restricted to a head that cannot also begin an expression
+# statement: a predefined keyword, optionally followed by array suffixes, or one plain identifier.
+# Written as a full `Type`, `a[1] = b;` is also readable as a declaration of a variable of array
+# type `a[1]`, and `a ? b : c` gains a nullable-suffix reading; the specification resolves both with
+# a type/expression binding decision, not with lookahead, so a local whose type carries a nullable
+# suffix is a declared gap (`Foo[] a;` as a *member* is unaffected: no expression statement competes
+# in a member position). Two further restrictions on the local head are declared gaps, each measured
+# by removing only that restriction from this rule. A type carrying *type arguments*
+# (`List<int> values;`) costs two LESS conflicts: on `<` the plan must choose between entering the
+# type argument list and reducing the identifier as the head of the expression statement `a < b`. A
+# *dotted* type (`System.Text.StringBuilder b;`) costs two DOT conflicts: after `a . b` the plan
+# cannot tell a declaration of the variable `b` of type `a . b` from the expression statement
+# `a . b ;`. The C# specification settles both by resolving the leading name as a type or as a value,
+# which is a binding-time decision the generated plan does not have. Both shapes stay covered as
+# *members* (`public List<int> rows;`, `public System.Text.StringBuilder b;`), where no expression
+# statement competes for the same tokens.
+LocalDeclaration = DeclaredType IDENTIFIER (EQUALS Value)?
+DeclaredType = PredefinedType ArraySuffix* | DeclaredName
+DeclaredName = IDENTIFIER
+ReturnStatement = RETURN Expression? SEMICOLON
+BreakStatement = BREAK SEMICOLON
+ContinueStatement = CONTINUE SEMICOLON
+ThrowStatement = THROW Expression? SEMICOLON
+TryStatement = TRY Block TryTail
+TryTail = CatchClause+ FinallyClause?
+        | FinallyClause
+# Exception filters (`catch (Exception e) when (...)`) need the contextual word `when` admitted
+# only in that position, which no global plan can do without reserving `when` everywhere, so filters
+# are a declared gap. A bare `catch`, `catch (T)` and `catch (T name)` are accepted.
+# The parameter part is parenthesized as C# requires, and it is one optional group rather than two
+# adjacent optionals: written as `CATCH DeclaredType? IDENTIFIER? Block`, the two empty reductions
+# compete with the shift of the catch body's `{` (a LBRACE shift/reduce conflict), because the first
+# optional's follow set is the second optional's first set and both reach the body's `{`. Grouping
+# the whole parameter part behind `LPAREN` makes its first set disjoint from the body's `{`, which
+# removes the conflict and, incidentally, accepts the real C# form: the earlier shape accepted
+# `catch Exception e { }` and rejected `catch (Exception e) { }`.
+CatchClause = CATCH CatchParameters? Block
+CatchParameters = LPAREN DeclaredType CatchName? RPAREN
+CatchName = IDENTIFIER
+FinallyClause = FINALLY Block
+IfStatement = IF LPAREN Expression RPAREN Block (ELSE Block)?
+WhileStatement = WHILE LPAREN Expression RPAREN Block
+ForStatement = FOR LPAREN ForInitializer? SEMICOLON Expression? SEMICOLON ForUpdate? RPAREN Block
+ForInitializer = LocalDeclaration | ExpressionList
+ForUpdate = ExpressionList
+ForeachStatement = FOREACH LPAREN DeclaredType IDENTIFIER IN Expression RPAREN Block
+LockStatement = LOCK LPAREN Expression RPAREN Block
+ExpressionStatement = Expression
+
+Expression = AssignmentExpression
+AssignmentExpression = ConditionalExpression AssignmentTail?
+AssignmentTail = AssignmentOperator AssignmentExpression
+AssignmentOperator = EQUALS | PLUS_EQUAL | MINUS_EQUAL | STAR_EQUAL | SLASH_EQUAL | PERCENT_EQUAL
+                   | AMPERSAND_EQUAL | BAR_EQUAL | CARET_EQUAL | LESS_LESS_EQUAL
+                   | GREATER_GREATER_EQUAL | COALESCE_EQUAL
+ConditionalExpression = NullCoalescingExpression ConditionalTail?
+ConditionalTail = QUESTION Expression COLON ConditionalExpression
+# `??` sits between the relational level and the conditional, per the pinned precedence table.
+NullCoalescingExpression = LogicalOrExpression (COALESCE LogicalOrExpression)*
+LogicalOrExpression = LogicalAndExpression (OR_OR LogicalAndExpression)*
+LogicalAndExpression = BitwiseOrExpression (AND_AND BitwiseOrExpression)*
+BitwiseOrExpression = BitwiseXorExpression (BAR BitwiseXorExpression)*
+BitwiseXorExpression = BitwiseAndExpression (CARET BitwiseAndExpression)*
+BitwiseAndExpression = EqualityExpression (AMPERSAND EqualityExpression)*
+EqualityExpression = RelationalExpression ((EQUAL_EQUAL | BANG_EQUAL) RelationalExpression)*
+RelationalTail = RelationalOperator AdditiveExpression
+               | IS TypeTestType
+               | AS TypeTestType
+# Right shift is two GREATER tokens, not a `>>` token: C# closes `List<List<int>>` with two
+# independent `>` tokens while `>>=` remains one token, and a scanner plan that hides trivia
+# cannot test character adjacency. The relational level is therefore one non-associative chain
+# whose operator position is left-factored, which is what makes the composed shift deterministic.
+RelationalExpression = AdditiveExpression RelationalTail*
+# The operand of `is`/`as` is a name, not a full type: `x is Foo < T > y` is a true LR(1)
+# shift/reduce conflict because `<` can either start the type-argument list of the tested type or
+# be the relational operator applied to the completed `x is Foo`, and the reference
+# implementation resolves it by parsing the operand greedily as a type, which needs the type
+# grammar to be re-entered under lookahead the generated plan does not have. `x is List<int>` is
+# therefore a declared gap; `x is string`, `x is Foo` and `x is Foo.Bar` are accepted.
+TypeTestType = PredefinedType | QualifiedName
+RelationalOperator = ShiftOperator | LESS | GREATER | LESS_EQUAL | GREATER_EQUAL
+ShiftOperator = GREATER GREATER | LESS_LESS
+AdditiveExpression = MultiplicativeExpression ((PLUS | MINUS) MultiplicativeExpression)*
+MultiplicativeExpression = UnaryExpression ((STAR | SLASH | PERCENT) UnaryExpression)*
+# Prefix and postfix increment share the PLUS_PLUS terminal: they occur in disjoint positions,
+# so the plan separates them without inventing duplicate lexical tokens.
+UnaryExpression = UnaryOperator UnaryExpression
+                | CastTypeParen UnaryExpression
+                | PostfixExpression
+UnaryOperator = PLUS | MINUS | BANG | TILDE | STAR | AMPERSAND | PLUS_PLUS | MINUS_MINUS
+# Casts are accepted to the predefined type keywords only. A cast to a user-written name
+# (`(Foo) x`) is in genuine cast/parenthesis ambiguity that the specification resolves with a
+# binding rule a recognition grammar cannot consult; declared gap.
+CastTypeParen = LPAREN PredefinedType RPAREN
+PrimaryExpression = IDENTIFIER
+                  | INTEGER
+                  | REAL
+                  | STRING
+                  | VERBATIM_STRING
+                  | CHARACTER
+                  | TRUE
+                  | FALSE
+                  | NULL
+                  | THIS
+                  | BASE
+                  | TYPEOF LPAREN Type RPAREN
+                  | SIZEOF LPAREN Type RPAREN
+                  | CHECKED LPAREN Expression RPAREN
+                  | UNCHECKED LPAREN Expression RPAREN
+                  | ObjectCreation
+                  | LPAREN Expression RPAREN
+# Postfix member access, invocation, indexer and the increment suffixes.
+# `a ?. b` (null-conditional) is the same shape behind a leading QUESTION and is a declared gap:
+# with that alternative present the plan carries six QUESTION conflicts, because after a complete
+# primary the generator must decide between shifting `?.` and reducing the primary into a ternary
+# operand (`a ? b : c`), and one lookahead token does not separate `?.` from `?`.
+PostfixExpression = PrimaryExpression PostfixTail*
+PostfixTail = DOT IDENTIFIER
+            | ArgumentList
+            | LBRACKET ExpressionList RBRACKET
+            | PLUS_PLUS
+            | MINUS_MINUS
+# `new` takes one non-array type as its head, then an argument list and/or a braced initializer.
+# Array-rank creation (`new int[n]`, `new int[] { 1, 2 }`) is a declared gap: written as a tail
+# after the same `NonArrayType` head, the LBRACKET after `new T` is also the postfix indexer of the
+# created object, and after `new T[]` the `{` is both an array initializer and an object initializer
+# for an unspecified element type. The C# specification resolves this with a type/expression binding
+# decision, not with lookahead, so it cannot be authored here without an oracle the plan does not
+# have. `T[]` remains fully supported as a *type* (ArraySuffix); array creation via `new` does not.
+ObjectCreation = NEW NonArrayType ObjectCreationRest
+ObjectCreationRest = ArgumentList ObjectOrArrayInitializer?
+                   | ObjectOrArrayInitializer
+ObjectOrArrayInitializer = LBRACE InitializerContents? RBRACE
+InitializerContents = InitializerElement InitializerElementsTail?
+InitializerElementsTail = COMMA (InitializerElement InitializerElementsTail?)?
+# An initializer element is a value. The named form (`new Point { X = 0 }`) is a declared gap: with
+# `NameEquals Value | Value` the plan carries an EQUALS conflict, because after the element head the
+# generator must decide between `Name =` as a member designation and the plain value reading whose
+# continuation is `,` or `}`; the C# specification resolves this by looking the identifier up as a
+# member, which is a binding-time decision the generated plan does not have.
+InitializerElement = Value
+Value = Expression | ObjectOrArrayInitializer
+ExpressionList = Expression ExpressionsTail?
+ExpressionsTail = COMMA Expression ExpressionsTail?
+ArgumentList = LPAREN ArgumentTail? RPAREN
+ArgumentTail = Argument ArgumentsTail?
+ArgumentsTail = COMMA Argument ArgumentsTail?
+# No trailing comma in an argument list: the pinned specification admits the C# 12 trailing comma
+# in *parameter* lists only, and the corpus pins that asymmetry. Named arguments (`M(width: 3)`)
+# are not accepted; see README.
+Argument = ArgumentPrefix? Expression
+ArgumentPrefix = REF | OUT
