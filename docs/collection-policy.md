@@ -23,11 +23,35 @@ grammar's origin needs it. Otherwise it remains an application, tutorial or rese
 
 ## Metadata schema (per description)
 
-`language`, `version_or_profile`, `subset_status` (`full | profile | subset` with a one-line scope statement),
-`covered_constructs`, `known_unsupported`, `provenance` (specification edition(s), external materials and licenses),
-`license`, `test_corpus` (paths + invalid-case failure categories), `independent_comparison` (oracle and method, or
-an explicit `none-yet` with the reason), `status` (`experimental | usable | maintained`), `consumers` (known users
-of this exact description).
+`language.json`, validated by `scripts/validate_collection.py`. Required: `schema_version` (1), `id` (matches the
+directory name and is a lowercase slug), `language`, `language_version`, `profile`, `default` (whether this profile is
+the intentional default selection of that language in this collection), `subset_status`
+(`full | full-for-profile | subset`), `subset_scope` (the scope in one paragraph), `status`
+(`experimental | candidate | usable | maintained`), `entry.grammar` and `entry.lexer` (paths, resolved inside the
+directory), `corpus`, `coverage` (the description's own README), `covered_constructs`, `known_unsupported`,
+`provenance` (`origin`, `fixture_seeds`, `spec_references`, `third_party`, and an oracle note wherever an oracle
+decides more than recognition), `license` (SPDX expression; both license texts ship at the root),
+`test_corpus`, `independent_comparison`, `consumers`.
+
+`candidate` is the rung between `experimental` and `usable`: content complete with corpus and independent comparison,
+but not yet consumed outside this repository. `maintained` claims external consumption and the validator refuses it
+while `consumers.known` is empty.
+
+`test_corpus` names the conformance manifest and declares its case counts, the invalid-case failure categories it
+uses, and the categories it excludes. `internal` and `parse_conflict` must stay excluded: an infrastructure error, a
+budget exhaustion or a grammar-generation conflict is never a legitimate rejection of a source-language input.
+
+`coverage_gaps` is optional and present only when the description declares part of its language out of scope. It names
+a second runner `manifest` (never `corpus.json`), the `fixture_directory` those cases live in, and a `note` stating why
+they are gaps rather than invalid inputs. The validator enforces the separation: a gap case asserts `accepted: false`
+with a pinned failure category and byte span, its fixture lives in that directory, is not shared with the conformance
+corpus, and the case set covers that directory exactly. The oracle differential additionally requires the reference
+implementation to *accept* every gap fixture, because a fixture the reference rejects is an invalid input and does not
+belong here.
+
+`required_capabilities` names a lexical capability the description depends on (for example
+`lexer-source.raw-regex`) so a consumer can tell "this profile cannot express it" from "this profile did not try", and
+the validator cross-checks the declaration against the raw regexes actually present in the lexer.
 
 ## Consumption and overrides
 
@@ -45,3 +69,13 @@ directory, with no parent traversal, so a single directory can be vendored witho
 ## Migration record
 
 (Records each migration: source owner, target directory, corpus evidence, disposition of the former copy.)
+
+| Description | Source owner | Target | Corpus evidence | Disposition of the former copy |
+|---|---|---|---|---|
+| `json` (RFC 8259 / ECMA-404 2nd edition syntax) | `pyglot-examples` `crates/pyglot-lab/grammars/json.*` | `languages/json/` | 29 cases (14 valid, 15 invalid with pinned category and byte span) through the pinned runner; `scripts/check_json_oracle.py` against Python `json` (`strict=True`) and `jq`, 58 comparisons with 6 named host divergences | Origin copy stays where it is until a published snapshot of this collection exists for it to be repointed at; publication is maintainer-owned, so the repoint is pending, not skipped |
+| `lua-5.4-expanded` (Lua 5.4 expanded syntax profile) | `pyglot-examples` `crates/pyglot-lab/grammars/lua54-expanded.{pyglot,lex}` | `languages/lua-5.4-expanded/` | 22 cases (12 valid, 10 invalid with pinned category and byte span) plus 5 declared-coverage-gap cases, through the pinned runner; `scripts/check_lua_oracle.py` against `luac5.4 -p`, 27 comparisons, 1 named divergence | Same gating. Three corrections are carried forward here and recorded in the description's manifest and README (call suffixes in the prefixexp chain, the LR(1) statement-prefix decision, local attributes), so the origin copy is *not* independently improved |
+
+Both origins are recorded in each description's `provenance.origin` together with the source revision. Where a
+description diverges from its origin, the divergence and its reason are stated in the description itself: a migrated
+description keeps improving here, and the one-canonical-copy rule means the origin copy is eventually consumed from
+here rather than maintained in parallel.

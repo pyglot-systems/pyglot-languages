@@ -28,16 +28,24 @@ Static validation of the whole collection, then recognition evidence from the pi
 ```sh
 python3 scripts/validate_collection.py
 pyglot-lab corpus languages/<language>/corpus.json
+pyglot-lab corpus languages/<language>/coverage-gaps.json   # descriptions that declare unsupported constructs
 python3 scripts/check_json_oracle.py
+python3 scripts/check_lua_oracle.py
 ```
 
 `scripts/validate_collection.py` deterministically validates metadata schema conformance, corpus presence,
 provenance fields, duplicate-description checks and corpus hygiene; failing validation blocks integration.
 `pyglot-lab` is the runner that consumes a description through the real scanner and parser; build it from the
 revision declared in `tools/pyglot-pin.json`, the canonical pin declaration, which is the only place that revision
-is written down. `scripts/check_json_oracle.py` is the oracle differential: every host disagreement must be a
-named documented divergence, and a documented divergence that stops reproducing fails the run — divergences are
-asserted, never ignored.
+is written down. `scripts/check_json_oracle.py` and `scripts/check_lua_oracle.py` are the oracle differentials: every
+host disagreement must be a named documented divergence, and a documented divergence that stops reproducing fails the
+run — divergences are asserted, never ignored.
+
+A description that declares part of its language out of scope puts those inputs in a second runner manifest
+(`coverage-gaps.json`, fixtures under `fixtures/unsupported/`), never into the conformance corpus: "this profile
+rejects it" and "this input is invalid in the language" are different claims. The differential asserts the reference
+implementation still accepts every gap fixture, so a fixture cannot be parked as "unsupported" once it turns out to be
+genuinely invalid input.
 
 ## Development and integration workflow
 

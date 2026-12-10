@@ -40,11 +40,38 @@ installed copy; the consumer's own configuration is not edited and the tested so
   or profiled variant gets its own directory (e.g. `languages/lua-5.4-expanded/`). See `docs/collection-policy.md`.
 - `docs/` — collection policy, metadata schema, classification and migration record.
 - `scripts/` — collection validation and oracle-differential tooling (stdlib Python; no build step).
+- `tools/` — `pyglot-pin.json`, the canonical declaration of the Pyglot and runner revisions the corpora are verified
+  against. It is the only place those revisions are written down.
 
 ## Status
 
-Initializing. The first languages are the useful descriptions already proven in the Pyglot repositories, migrated in
-with their corpora; see `docs/collection-policy.md` for the classification rules that decide what belongs here.
+Two descriptions, both `candidate`: content-complete with a corpus and an independent oracle, and not yet consumed
+outside this repository (the rungs and their promotion rules are in `docs/collection-policy.md`).
+
+| Description | Recognised | Tested | Declared unsupported | Oracle |
+|---|---|---|---|---|
+| [`languages/json/`](languages/json/README.md) | RFC 8259 / ECMA-404 2nd-edition syntax, in full | 29 corpus cases, 14 valid + 15 invalid | strict-by-policy items (BOM, duplicate-key policy, value decoding) | Python `json` (`strict=True`) and `jq`, 6 named host divergences |
+| [`languages/lua-5.4-expanded/`](languages/lua-5.4-expanded/README.md) | expanded Lua 5.4 syntax: all control flow, calls and the full suffix/call chain, tables, multiple assignment, local attributes, the complete operator set | 22 corpus cases, 12 valid + 10 invalid, plus 5 gap cases | long-bracket strings and comments, the interpreter line, a statement beginning with a parenthesized call prefix, compile-time context checks | PUC-Rio `luac5.4 -p`, 1 named divergence; **constrained** oracle — it compiles, so it also reports context and semantic errors |
+
+Verification is the same for every description, and both oracles assert their divergences rather than tolerate them:
+
+```sh
+python3 scripts/validate_collection.py
+pyglot-lab corpus languages/json/corpus.json
+pyglot-lab corpus languages/lua-5.4-expanded/corpus.json
+pyglot-lab corpus languages/lua-5.4-expanded/coverage-gaps.json
+python3 scripts/check_json_oracle.py
+python3 scripts/check_lua_oracle.py
+```
+
+`coverage-gaps.json` is not a failure list. Its cases are valid Lua that this profile rejects, kept apart from the
+conformance corpus because "this profile rejects it" and "this input is invalid Lua" are different claims; the oracle
+differential requires the reference implementation to keep accepting every one of them.
+
+Recognition capability limits found while building these descriptions are recorded in the description that found them
+(the JSON and Lua `Lexical capability gaps` sections) instead of being worked around silently — for example, Lua
+long-bracket delimiters need remembered state, and a bounded regex for them was measured rather than assumed: it merges
+two adjacent long strings into one token.
 
 ## License
 
