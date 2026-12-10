@@ -16,15 +16,36 @@ ignored. A host that silently becomes stricter or looser therefore breaks this
 script instead of quietly changing what the profile is claimed to accept.
 
 Oracle invocations were chosen deliberately:
-* Python: ``json.loads(text, strict=True)``. ``strict`` governs raw control
-  characters *inside strings* only -- whitespace handling is identical in both
-  modes, so a claim about strictness has to say which of the two it is about.
+* Python: ``json.loads(text, strict=True, parse_constant=...)``. Two separate
+  leniencies have to be pinned down here, and they are easy to conflate:
+  ``strict`` governs raw control characters *inside strings* only (whitespace
+  handling is identical in both modes), while ``NaN`` / ``Infinity`` /
+  ``-Infinity`` are accepted regardless of ``strict`` -- they are JavaScript
+  literals the decoder accepts by design, reached through a separate hook. So
+  the RFC 8259 number-syntax claim requires ``parse_constant`` to refuse them;
+  measured on Python 3.14, ``strict=True`` alone still accepted ``NaN``,
+  ``Infinity``, ``-Infinity`` and ``[NaN]``, which would have made this oracle
+  silently disagree with the corpus on four fixtures.
+  A ``parse_constant`` hook that raised on *numbers* would be wrong in the other
+  direction: ``1e400`` and ``1e999`` are valid RFC 8259 syntax that overflow
+  Python's float model into ``inf``, and recognition is not value
+  representation, so those stay accepted (see the number-exponent-overflow
+  fixture).
 * jq: ``jq empty`` on the exact fixture bytes on stdin. NOT ``jq -e .``: with
   ``-e`` the exit status also encodes "last output value was null or false", so
   ``false`` and ``null`` as whole documents would be misreported as parse
   failures. ``jq empty`` exits 0 on a successful parse and 5 on a parse error,
   which is the recognition question being asked. Stdin (not a file argument)
   keeps the input bytes identical to what Pyglot and Python are given.
+
+Neither oracle is a single authority, and the table below is the inventory of
+where each host is looser than RFC 8259: jq additionally accepts a leading byte
+order mark, a stream of several texts, an empty stream, ``01``, ``00``, ``.5``,
+``+1``, ``NaN``, ``Infinity``, ``-Infinity`` and ``[NaN]``, and is *stricter* on
+escaped surrogate well-formedness; Python (with the hooks above) rejects all of
+those and agrees with the corpus on every number and member fixture measured.
+Both hosts accept ``-0``, which is valid syntax. A reader can therefore see which
+host accepted what instead of inferring it from a single "reference" verdict.
 
 Exit status: 0 when everything agrees or disagrees only as documented.
 """
@@ -68,6 +89,32 @@ DOCUMENTED_DIVERGENCES: dict[str, dict[str, tuple[str, str]]] = {
                          "which jq reports as a successful parse, while RFC 8259 requires one text to be present "
                          "(Pyglot reports early_eof at 0..0, Python 'Expecting value')"),
     },
+    "number-nan": {
+        "jq": ("accept", "jq evaluates the JavaScript literal NaN; RFC 8259 6 has no number grammar for a "
+                         "name, so the profile rejects it. Python rejects it too once parse_constant refuses "
+                         "the non-standard constants (strict=True alone does not)"),
+    },
+    "number-infinity": {
+        "jq": ("accept", "same JavaScript-literal leniency as NaN; no RFC 8259 production matches it"),
+    },
+    "number-negative-infinity": {
+        "jq": ("accept", "the minus-prefixed literal is reached by a different decoder path in Python (the "
+                         "constant name arrives as '-Infinity'), so it is pinned separately from Infinity"),
+    },
+    "number-double-zero": {
+        "jq": ("accept", "jq reads 00 as the number zero; RFC 8259 6 allows at most one leading zero, so 00 is "
+                         "two adjacent number tokens and Pyglot reports unexpected_token where the second one "
+                         "starts. Python rejects it too. This is the multi-token shape of the leading-zero rule, "
+                         "pinned apart from 01 because the failing token is a whole number rather than a digit"),
+    },
+    "number-leading-dot": {
+        "jq": ("accept", "jq accepts .5; RFC 8259 6 makes the integer part mandatory and the fraction optional, "
+                         "so a leading decimal point is not a number at all. Python rejects it too"),
+    },
+    "array-nan": {
+        "jq": ("accept", "the same literal leniency inside an array, which is where real jq-produced dumps put "
+                         "it: the rejection is not a top-of-document special case"),
+    },
     "escaped-lone-surrogate": {
         "jq": ("reject", "jq checks escaped surrogate well-formedness, a decoding/interop policy layered "
                          "above the grammar; the RFC grammar is four hex digits with no such condition, so "
@@ -91,9 +138,21 @@ def verdict(ok: bool) -> str:
     return ACCEPT if ok else REJECT
 
 
+def _reject_nonstandard_constant(name: str) -> float:
+    """Refuse the JavaScript literals Python's decoder accepts by default.
+
+    ``parse_constant`` is called for ``NaN``, ``Infinity`` and ``-Infinity`` only,
+    never for ordinary numbers, so raising here removes the non-standard value
+    literals without touching RFC 8259 number syntax -- in particular a literal
+    that overflows the host float model (``1e400``) never reaches this function
+    and stays accepted.
+    """
+    raise ValueError(f"non-standard constant {name!r} is not RFC 8259 JSON syntax")
+
+
 def python_verdict(raw: bytes) -> str:
     try:
-        json.loads(raw.decode("utf-8"), strict=True)
+        json.loads(raw.decode("utf-8"), strict=True, parse_constant=_reject_nonstandard_constant)
         return ACCEPT
     except (UnicodeDecodeError, ValueError):
         return REJECT

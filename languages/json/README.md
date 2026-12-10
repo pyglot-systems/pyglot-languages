@@ -12,7 +12,7 @@ the places where that separation matters are stated explicitly below.
 | Status | `candidate` (see *Status* below for what is missing before `maintained`) |
 | Grammar | `grammar.pyglot` (parser-only: named terminals, no lexical definitions) |
 | Lexer | `lexer.lex` (native Pyglot lexical notation, one raw-regex rule — see *Lexical capability gaps*) |
-| Corpus | `corpus.json` — 14 valid + 15 invalid cases, `pyglot-lab corpus` schema |
+| Corpus | `corpus.json` — 17 valid + 24 invalid cases, `pyglot-lab corpus` schema |
 | Oracles | Python `json` (`strict=True`), `jq` — compared by `scripts/check_json_oracle.py` |
 
 ## Files
@@ -112,7 +112,7 @@ failures. `fixtures/invalid/empty-file.txt` uses `.txt` because it is not a JSON
 whose only assertion is `early_eof` at 0..0.
 
 ```sh
-pyglot-lab corpus languages/json/corpus.json     # → "corpus: 29 passed, 0 failed"
+pyglot-lab corpus languages/json/corpus.json     # → "corpus: 41 passed, 0 failed"
 ```
 
 The corpus never asserts `internal` or `parse_conflict`: an internal error, a budget exhaustion or a
@@ -128,6 +128,21 @@ Failure-category knowledge worth keeping:
   start, one byte wide, not the interior byte that broke the match).
 - `unexpected-token-after-multibyte.json` pins spans at 14..20 in a line containing `ü`: proof that spans are UTF-8
   byte offsets behind a two-byte scalar.
+- `number-double-zero.json` (`00`) fails as **`unexpected_token` at 1..2**, one byte further than `01`'s failure and
+  with a whole `NUMBER` token as the intruder: the leading-zero rule bites *after* a complete number token, so `00`
+  and `01` are two different shapes of the same rule and both are pinned.
+- `number-leading-dot.json` (`.5`), `number-exponent-incomplete.json` (`1e`) and `member-name-unquoted.json` (`{a:1}`)
+  fail as **`lexical_failure`**: no rule produces a token at all, which is how a *missing* integer part or exponent
+  digit is told apart from a well-formed number in a position the grammar cannot use.
+- `number-nan.json`, `number-infinity.json`, `number-negative-infinity.json` and `array-nan.json` fail as
+  **`lexical_failure` at the constant's first byte** (`0..1`, or `1..2` inside `[ ]`). These four are the corpus side
+  of a host-behaviour finding: Python's decoder accepts the JavaScript literals whatever `strict` says, so the oracle
+  has to refuse them explicitly — see *Independent comparison*.
+- `member-empty-name.json` (`{"":1}`), `number-negative-zero.json` (`-0`) and `number-exponent-overflow.json`
+  (`1e400`) pin the *other* side of the same grammar: an empty member name is a complete string, `-0` is the
+  `integer = "0"` branch with a minus, and a literal whose value overflows any host's float model is still valid
+  **syntax**. The last one matters because an oracle that reports an overflow as a syntax verdict would silently
+  narrow the profile.
 
 Eight fixtures are seeded from the Pyglot core's JSON vertical-slice fixtures (same owner, same dual license,
 byte-identical copies); the rest are authored for this corpus. The core's handwritten
@@ -138,10 +153,19 @@ and reusing it would collapse the two independent implementations that make the 
 
 `scripts/check_json_oracle.py` compares, for every fixture: the corpus claim, Pyglot's own verdict as reported by
 the pinned corpus runner (so the description is consumed by the real scanner and parser, not by a reimplementation),
-Python `json.loads(..., strict=True)` and `jq empty`. Every disagreement has to appear in the script's
+Python `json.loads(text, strict=True, parse_constant=...)` and `jq empty`. Every disagreement has to appear in the script's
 `DOCUMENTED_DIVERGENCES` table **together with the verdict the host is expected to produce**, and a documented
 divergence that stops reproducing also fails the script: divergences are asserted, never ignored, so a host upgrade
 that quietly changes strictness breaks the script instead of silently redefining the profile.
+
+Two Python leniencies had to be pinned separately, because they are easy to conflate and the first one was measured
+the wrong way round before it was written down: `strict` governs raw control characters inside strings **only**, while
+`NaN` / `Infinity` / `-Infinity` are accepted whatever `strict` says. Measured on CPython 3.14,
+`json.loads(text, strict=True)` still accepted `NaN`, `Infinity`, `-Infinity` and `[NaN]` — which would have made the
+oracle disagree with the corpus on four fixtures *and* hid the fact that the "reference" parser is not RFC 8259 there.
+The script therefore passes `parse_constant`, a hook called for those literals only and never for ordinary numbers, so
+`1e400` and `1e999` keep decoding as `inf` without becoming a syntax verdict: recognition is not value representation.
+Neither host is a single authority; the table is the inventory of where each one is looser.
 
 Measured host behaviour (jq 1.8.2, CPython 3.14):
 
@@ -149,6 +173,9 @@ Measured host behaviour (jq 1.8.2, CPython 3.14):
 |---|---|---|---|---|
 | `U+FEFF` + `{}` | reject | reject | accept | profile follows RFC 8259 §8.1; jq skips the BOM |
 | `01`, `+1` | reject | reject | accept | jq's number lexer is lenient; RFC 8259 §6 has neither form |
+| `00`, `.5` | reject | reject | accept | jq reads both as numbers (two leading zeros, and a bare fraction). RFC 8259 §6 allows one leading zero and requires an integer part; Pyglot's categories differ and are pinned: `unexpected_token` at 1..2 for `00`, `lexical_failure` at 0..1 for `.5` |
+| `NaN`, `Infinity`, `-Infinity`, `[NaN]` | reject | **accept with `strict=True` alone**; reject with `parse_constant` refusing them | accept | RFC 8259 §6 has no number production for a name. Python's decoder carries these JavaScript literals by design, jq evaluates them; the corpus claims rejection and the oracle now enforces its own side of that claim |
+| `-0`, `1e400`, `1e999`, `{"":1}` | accept | accept (`1e400`/`1e999` decode to `inf`) | accept | agreement: negative zero and representation overflow are syntax, not value-model, questions |
 | `null true` | reject | reject | accept | **jq input is a stream of JSON texts** — two legal documents, not one illegal one: a framing difference, not a grammar disagreement |
 | (empty input) | reject | reject | accept | the same framing in the other direction: an empty stream holds zero texts and jq calls that a success, while RFC 8259 requires one text to be present |
 | `"\ud800"` | accept | accept | reject | jq layers a surrogate well-formedness policy on top of the grammar |

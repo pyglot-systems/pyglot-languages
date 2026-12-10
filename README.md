@@ -53,7 +53,7 @@ outside this repository (the rungs and their promotion rules are in `docs/collec
 
 | Description | Recognised | Tested | Declared unsupported | Oracle |
 |---|---|---|---|---|
-| [`languages/json/`](languages/json/README.md) | RFC 8259 / ECMA-404 2nd-edition syntax, in full | 29 corpus cases, 14 valid + 15 invalid | strict-by-policy items (BOM, duplicate-key policy, value decoding) | Python `json` (`strict=True`) and `jq`, 6 named host divergences |
+| [`languages/json/`](languages/json/README.md) | RFC 8259 / ECMA-404 2nd-edition syntax, in full | 41 corpus cases, 17 valid + 24 invalid | strict-by-policy items (BOM, duplicate-key policy, value decoding) | Python `json` (`strict=True`, non-standard constants refused via `parse_constant`) and `jq`, 12 named host divergences |
 | [`languages/lua-5.4-expanded/`](languages/lua-5.4-expanded/README.md) | expanded Lua 5.4 syntax: all control flow, calls and the full suffix/call chain, tables, multiple assignment, local attributes, the complete operator set | 22 corpus cases, 12 valid + 10 invalid, plus 5 gap cases | long-bracket strings and comments, the interpreter line, a statement beginning with a parenthesized call prefix, compile-time context checks | PUC-Rio `luac5.4 -p`, 1 named divergence; **constrained** oracle — it compiles, so it also reports context and semantic errors |
 
 Verification is the same for every description, and both oracles assert their divergences rather than tolerate them:

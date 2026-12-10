@@ -2,35 +2,330 @@
   "grammar": "grammar.pyglot",
   "lexer": "lexer.lex",
   "cases": [
-    {"name": "object-basic", "input": "fixtures/valid/object-basic.json", "accepted": true},
-    {"name": "showcase", "input": "fixtures/valid/showcase.json", "accepted": true},
-    {"name": "top-string", "input": "fixtures/valid/top-string.json", "accepted": true},
-    {"name": "top-number", "input": "fixtures/valid/top-number.json", "accepted": true},
-    {"name": "top-true", "input": "fixtures/valid/top-true.json", "accepted": true},
-    {"name": "top-false", "input": "fixtures/valid/top-false.json", "accepted": true},
-    {"name": "top-null", "input": "fixtures/valid/top-null.json", "accepted": true},
-    {"name": "empty-object", "input": "fixtures/valid/empty-object.json", "accepted": true},
-    {"name": "empty-array", "input": "fixtures/valid/empty-array.json", "accepted": true},
-    {"name": "numbers-exponent-sign", "input": "fixtures/valid/numbers-exponent-sign.json", "accepted": true},
-    {"name": "string-escapes", "input": "fixtures/valid/string-escapes.json", "accepted": true},
-    {"name": "unicode-spans", "input": "fixtures/valid/unicode-spans.json", "accepted": true},
-    {"name": "duplicate-keys", "input": "fixtures/valid/duplicate-keys.json", "accepted": true},
-    {"name": "escaped-lone-surrogate", "input": "fixtures/valid/escaped-lone-surrogate.json", "accepted": true},
-
-    {"name": "leading-zero", "input": "fixtures/invalid/leading-zero.json", "accepted": false, "failure_kind": "unexpected_token", "span": {"start": 1, "end": 2}},
-    {"name": "invalid-escape", "input": "fixtures/invalid/invalid-escape.json", "accepted": false, "failure_kind": "lexical_failure", "span": {"start": 10, "end": 11}},
-    {"name": "unterminated-string", "input": "fixtures/invalid/unterminated-string.json", "accepted": false, "failure_kind": "lexical_failure", "span": {"start": 10, "end": 11}},
-    {"name": "raw-control-char", "input": "fixtures/invalid/raw-control-char.json", "accepted": false, "failure_kind": "lexical_failure", "span": {"start": 6, "end": 7}},
-    {"name": "non-json-whitespace", "input": "fixtures/invalid/non-json-whitespace.json", "accepted": false, "failure_kind": "lexical_failure", "span": {"start": 5, "end": 6}},
-    {"name": "bom-prefixed", "input": "fixtures/invalid/bom-prefixed-object.json", "accepted": false, "failure_kind": "lexical_failure", "span": {"start": 0, "end": 3}},
-    {"name": "bare-plus", "input": "fixtures/invalid/bare-plus.json", "accepted": false, "failure_kind": "lexical_failure", "span": {"start": 0, "end": 1}},
-    {"name": "trailing-comma-array", "input": "fixtures/invalid/trailing-comma-array.json", "accepted": false, "failure_kind": "unexpected_token", "span": {"start": 6, "end": 7}},
-    {"name": "trailing-comma-object", "input": "fixtures/invalid/trailing-comma-object.json", "accepted": false, "failure_kind": "unexpected_token", "span": {"start": 8, "end": 9}},
-    {"name": "extra-top-level-value", "input": "fixtures/invalid/extra-top-level-value.json", "accepted": false, "failure_kind": "unexpected_token", "span": {"start": 5, "end": 9}},
-    {"name": "missing-colon", "input": "fixtures/invalid/missing-colon.json", "accepted": false, "failure_kind": "unexpected_token", "span": {"start": 5, "end": 6}},
-    {"name": "mismatched-delimiter", "input": "fixtures/invalid/mismatched-delimiter.json", "accepted": false, "failure_kind": "unexpected_token", "span": {"start": 11, "end": 12}},
-    {"name": "multibyte-token-span", "input": "fixtures/invalid/unexpected-token-after-multibyte.json", "accepted": false, "failure_kind": "unexpected_token", "span": {"start": 14, "end": 20}},
-    {"name": "empty-input", "input": "fixtures/invalid/empty-file.txt", "accepted": false, "failure_kind": "early_eof", "span": {"start": 0, "end": 0}},
-    {"name": "early-eof-array", "input": "fixtures/invalid/early-eof-array.json", "accepted": false, "failure_kind": "early_eof", "span": {"start": 5, "end": 5}}
+    {
+      "name": "object-basic",
+      "input": "fixtures/valid/object-basic.json",
+      "accepted": true
+    },
+    {
+      "name": "showcase",
+      "input": "fixtures/valid/showcase.json",
+      "accepted": true
+    },
+    {
+      "name": "top-string",
+      "input": "fixtures/valid/top-string.json",
+      "accepted": true
+    },
+    {
+      "name": "top-number",
+      "input": "fixtures/valid/top-number.json",
+      "accepted": true
+    },
+    {
+      "name": "top-true",
+      "input": "fixtures/valid/top-true.json",
+      "accepted": true
+    },
+    {
+      "name": "top-false",
+      "input": "fixtures/valid/top-false.json",
+      "accepted": true
+    },
+    {
+      "name": "top-null",
+      "input": "fixtures/valid/top-null.json",
+      "accepted": true
+    },
+    {
+      "name": "empty-object",
+      "input": "fixtures/valid/empty-object.json",
+      "accepted": true
+    },
+    {
+      "name": "empty-array",
+      "input": "fixtures/valid/empty-array.json",
+      "accepted": true
+    },
+    {
+      "name": "numbers-exponent-sign",
+      "input": "fixtures/valid/numbers-exponent-sign.json",
+      "accepted": true
+    },
+    {
+      "name": "string-escapes",
+      "input": "fixtures/valid/string-escapes.json",
+      "accepted": true
+    },
+    {
+      "name": "unicode-spans",
+      "input": "fixtures/valid/unicode-spans.json",
+      "accepted": true
+    },
+    {
+      "name": "duplicate-keys",
+      "input": "fixtures/valid/duplicate-keys.json",
+      "accepted": true
+    },
+    {
+      "name": "escaped-lone-surrogate",
+      "input": "fixtures/valid/escaped-lone-surrogate.json",
+      "accepted": true
+    },
+    {
+      "name": "number-negative-zero",
+      "input": "fixtures/valid/number-negative-zero.json",
+      "accepted": true
+    },
+    {
+      "name": "number-exponent-overflow",
+      "input": "fixtures/valid/number-exponent-overflow.json",
+      "accepted": true
+    },
+    {
+      "name": "member-empty-name",
+      "input": "fixtures/valid/member-empty-name.json",
+      "accepted": true
+    },
+    {
+      "name": "leading-zero",
+      "input": "fixtures/invalid/leading-zero.json",
+      "accepted": false,
+      "failure_kind": "unexpected_token",
+      "span": {
+        "start": 1,
+        "end": 2
+      }
+    },
+    {
+      "name": "invalid-escape",
+      "input": "fixtures/invalid/invalid-escape.json",
+      "accepted": false,
+      "failure_kind": "lexical_failure",
+      "span": {
+        "start": 10,
+        "end": 11
+      }
+    },
+    {
+      "name": "unterminated-string",
+      "input": "fixtures/invalid/unterminated-string.json",
+      "accepted": false,
+      "failure_kind": "lexical_failure",
+      "span": {
+        "start": 10,
+        "end": 11
+      }
+    },
+    {
+      "name": "raw-control-char",
+      "input": "fixtures/invalid/raw-control-char.json",
+      "accepted": false,
+      "failure_kind": "lexical_failure",
+      "span": {
+        "start": 6,
+        "end": 7
+      }
+    },
+    {
+      "name": "non-json-whitespace",
+      "input": "fixtures/invalid/non-json-whitespace.json",
+      "accepted": false,
+      "failure_kind": "lexical_failure",
+      "span": {
+        "start": 5,
+        "end": 6
+      }
+    },
+    {
+      "name": "bom-prefixed",
+      "input": "fixtures/invalid/bom-prefixed-object.json",
+      "accepted": false,
+      "failure_kind": "lexical_failure",
+      "span": {
+        "start": 0,
+        "end": 3
+      }
+    },
+    {
+      "name": "bare-plus",
+      "input": "fixtures/invalid/bare-plus.json",
+      "accepted": false,
+      "failure_kind": "lexical_failure",
+      "span": {
+        "start": 0,
+        "end": 1
+      }
+    },
+    {
+      "name": "trailing-comma-array",
+      "input": "fixtures/invalid/trailing-comma-array.json",
+      "accepted": false,
+      "failure_kind": "unexpected_token",
+      "span": {
+        "start": 6,
+        "end": 7
+      }
+    },
+    {
+      "name": "trailing-comma-object",
+      "input": "fixtures/invalid/trailing-comma-object.json",
+      "accepted": false,
+      "failure_kind": "unexpected_token",
+      "span": {
+        "start": 8,
+        "end": 9
+      }
+    },
+    {
+      "name": "extra-top-level-value",
+      "input": "fixtures/invalid/extra-top-level-value.json",
+      "accepted": false,
+      "failure_kind": "unexpected_token",
+      "span": {
+        "start": 5,
+        "end": 9
+      }
+    },
+    {
+      "name": "missing-colon",
+      "input": "fixtures/invalid/missing-colon.json",
+      "accepted": false,
+      "failure_kind": "unexpected_token",
+      "span": {
+        "start": 5,
+        "end": 6
+      }
+    },
+    {
+      "name": "mismatched-delimiter",
+      "input": "fixtures/invalid/mismatched-delimiter.json",
+      "accepted": false,
+      "failure_kind": "unexpected_token",
+      "span": {
+        "start": 11,
+        "end": 12
+      }
+    },
+    {
+      "name": "multibyte-token-span",
+      "input": "fixtures/invalid/unexpected-token-after-multibyte.json",
+      "accepted": false,
+      "failure_kind": "unexpected_token",
+      "span": {
+        "start": 14,
+        "end": 20
+      }
+    },
+    {
+      "name": "empty-input",
+      "input": "fixtures/invalid/empty-file.txt",
+      "accepted": false,
+      "failure_kind": "early_eof",
+      "span": {
+        "start": 0,
+        "end": 0
+      }
+    },
+    {
+      "name": "early-eof-array",
+      "input": "fixtures/invalid/early-eof-array.json",
+      "accepted": false,
+      "failure_kind": "early_eof",
+      "span": {
+        "start": 5,
+        "end": 5
+      }
+    },
+    {
+      "name": "number-nan",
+      "input": "fixtures/invalid/number-nan.json",
+      "accepted": false,
+      "failure_kind": "lexical_failure",
+      "span": {
+        "start": 0,
+        "end": 1
+      }
+    },
+    {
+      "name": "number-infinity",
+      "input": "fixtures/invalid/number-infinity.json",
+      "accepted": false,
+      "failure_kind": "lexical_failure",
+      "span": {
+        "start": 0,
+        "end": 1
+      }
+    },
+    {
+      "name": "number-negative-infinity",
+      "input": "fixtures/invalid/number-negative-infinity.json",
+      "accepted": false,
+      "failure_kind": "lexical_failure",
+      "span": {
+        "start": 0,
+        "end": 1
+      }
+    },
+    {
+      "name": "array-nan",
+      "input": "fixtures/invalid/array-nan.json",
+      "accepted": false,
+      "failure_kind": "lexical_failure",
+      "span": {
+        "start": 1,
+        "end": 2
+      }
+    },
+    {
+      "name": "number-double-zero",
+      "input": "fixtures/invalid/number-double-zero.json",
+      "accepted": false,
+      "failure_kind": "unexpected_token",
+      "span": {
+        "start": 1,
+        "end": 2
+      }
+    },
+    {
+      "name": "number-leading-dot",
+      "input": "fixtures/invalid/number-leading-dot.json",
+      "accepted": false,
+      "failure_kind": "lexical_failure",
+      "span": {
+        "start": 0,
+        "end": 1
+      }
+    },
+    {
+      "name": "number-exponent-incomplete",
+      "input": "fixtures/invalid/number-exponent-incomplete.json",
+      "accepted": false,
+      "failure_kind": "lexical_failure",
+      "span": {
+        "start": 1,
+        "end": 2
+      }
+    },
+    {
+      "name": "member-name-unquoted",
+      "input": "fixtures/invalid/member-name-unquoted.json",
+      "accepted": false,
+      "failure_kind": "lexical_failure",
+      "span": {
+        "start": 1,
+        "end": 2
+      }
+    },
+    {
+      "name": "member-value-missing",
+      "input": "fixtures/invalid/member-value-missing.json",
+      "accepted": false,
+      "failure_kind": "unexpected_token",
+      "span": {
+        "start": 5,
+        "end": 6
+      }
+    }
   ]
 }

@@ -6,7 +6,7 @@
   "profile": "syntax",
   "default": true,
   "subset_status": "full-for-profile",
-  "subset_scope": "Complete JSON *syntax* per RFC 8259 with the ECMA-404 (2nd edition) grammar: every value kind is a valid top-level document. Recognition only — no value evaluation, number range/precision semantics, UTF-8 encoding policy or decoding policy.",
+  "subset_scope": "Complete JSON *syntax* per RFC 8259 with the ECMA-404 (2nd edition) grammar: every value kind is a valid top-level document. Recognition only \u2014 no value evaluation, number range/precision semantics, UTF-8 encoding policy or decoding policy.",
   "status": "candidate",
   "entry": {
     "grammar": "grammar.pyglot",
@@ -19,7 +19,7 @@
   ],
   "covered_constructs": [
     "all RFC 8259 grammar productions: object, array, string, number, true, false, null",
-    "any value kind as a complete top-level document (RFC 8259 §2 removes the object-or-array restriction)",
+    "any value kind as a complete top-level document (RFC 8259 \u00a72 removes the object-or-array restriction)",
     "empty object {} and empty array []",
     "number grammar: optional minus, integer part without leading zeros, optional fraction, optional exponent with optional sign",
     "string grammar: every escape form (\\\" \\\\ \\/ \\b \\f \\n \\r \\t and \\u four-hex-digit), raw multi-byte UTF-8 scalars",
@@ -27,10 +27,10 @@
     "exact UTF-8 byte spans for every recognised token (verified by the corpus spans and by the oracle script)"
   ],
   "known_unsupported": [
-    "leading byte-order mark (U+FEFF): rejected as a lexical failure. RFC 8259 §8.1 forbids adding a BOM and says a document carrying one MAY be rejected; this profile does. Python's json.loads rejects it, utf-8-sig decoders strip it before parsing and jq accepts it, so the strict choice is stated rather than accidental, and a consumer that must accept BOM-prefixed input strips it explicitly. See the README's 'Known unsupported' list.",
-    "form feed and every other non-JSON whitespace scalar between tokens: rejected as a lexical failure. RFC 8259 §2 lists exactly four whitespace scalars; the claim that U+000C is JSON whitespace comes from ECMA-262's Whitespace production and does not carry over. Python (in both strict modes) and jq reject it as well, so this bullet is a misconception to avoid rather than a host difference.",
-    "raw C0 control characters inside strings: rejected lexically rather than accepted and reported as a syntax violation (RFC 8259 §7 permits a parser to reject them either way).",
-    "duplicate object member names are accepted as syntax (RFC 8259 §4 leaves the meaning of duplicates to the implementation); last-wins/first-wins/rejection is consumer policy, not this description's decision.",
+    "leading byte-order mark (U+FEFF): rejected as a lexical failure. RFC 8259 \u00a78.1 forbids adding a BOM and says a document carrying one MAY be rejected; this profile does. Python's json.loads rejects it, utf-8-sig decoders strip it before parsing and jq accepts it, so the strict choice is stated rather than accidental, and a consumer that must accept BOM-prefixed input strips it explicitly. See the README's 'Known unsupported' list.",
+    "form feed and every other non-JSON whitespace scalar between tokens: rejected as a lexical failure. RFC 8259 \u00a72 lists exactly four whitespace scalars; the claim that U+000C is JSON whitespace comes from ECMA-262's Whitespace production and does not carry over. Python (in both strict modes) and jq reject it as well, so this bullet is a misconception to avoid rather than a host difference.",
+    "raw C0 control characters inside strings: rejected lexically rather than accepted and reported as a syntax violation (RFC 8259 \u00a77 permits a parser to reject them either way).",
+    "duplicate object member names are accepted as syntax (RFC 8259 \u00a74 leaves the meaning of duplicates to the implementation); last-wins/first-wins/rejection is consumer policy, not this description's decision.",
     "escaped lone surrogates (for example \"\\ud800\") are accepted as syntax: the RFC grammar is a four-hex-digit rule with no surrogate-pair well-formedness condition. Rejection belongs to a decoding/interop policy; jq rejects them, so this profile differs from jq on purpose.",
     "number range, precision and round-trip evaluation (recognises lexemes, does not evaluate them)",
     "JSON Text/JSON5/JSONC extensions, comment profiles, NaN/Infinity literals, and any UTF-8 encoding-validation policy"
@@ -38,7 +38,10 @@
   "provenance": {
     "origin": "pyglot-examples crates/pyglot-lab/grammars/json.pyglot and json.lex at revision b4090985f47f292c84ccef963e5766eb08528daf (grammar verbatim; lexer re-authored in native lexical notation, raw regex retained only for STRING)",
     "fixture_seeds": "pyglot core core/tests/fixtures/json at revision 59e30633483d55248a426318169336657c077aa9 (8 files: valid/showcase.json, invalid-lexical/{invalid-escape,unterminated-string}.json, invalid-syntax/{extra-top-level-value,mismatched-delimiter,missing-colon,trailing-comma-array,trailing-comma-object}.json)",
-    "spec_references": ["RFC 8259 (December 2017)", "ECMA-404 2nd edition (December 2017)"],
+    "spec_references": [
+      "RFC 8259 (December 2017)",
+      "ECMA-404 2nd edition (December 2017)"
+    ],
     "third_party": "none",
     "comparator_note": "The core crate's handwritten json.rs / lexer/json.rs / lex/json.rs composition is an independent comparator for Pyglot development. It is not the specification and not this description; it is deliberately not reused here, so that the comparison keeps two independent implementations behind it."
   },
@@ -46,23 +49,40 @@
   "test_corpus": {
     "manifest": "corpus.json",
     "runner": "pyglot-lab corpus CORPUS.json (one scanner and parser plan per description)",
-    "valid_cases": 14,
-    "invalid_cases": 15,
-    "invalid_failure_categories": ["lexical_failure", "unexpected_token", "early_eof"],
-    "excluded_failure_categories": ["internal", "parse_conflict"],
+    "valid_cases": 17,
+    "invalid_cases": 24,
+    "invalid_failure_categories": [
+      "lexical_failure",
+      "unexpected_token",
+      "early_eof"
+    ],
+    "excluded_failure_categories": [
+      "internal",
+      "parse_conflict"
+    ],
     "note": "No conformance case asserts internal or parse_conflict: an infrastructure or generator failure is never a legitimate rejection of a source-language input. Grammar-conflict witnesses belong to parser research, not to this corpus."
   },
   "independent_comparison": {
-    "method": "python3 scripts/check_json_oracle.py — every fixture is checked against both oracles and against Pyglot's own verdict as reported by the pinned corpus runner, with every disagreement required to be a named documented divergence and every documented divergence required to still reproduce",
+    "method": "python3 scripts/check_json_oracle.py \u2014 every fixture is checked against both oracles and against Pyglot's own verdict as reported by the pinned corpus runner, with every disagreement required to be a named documented divergence and every documented divergence required to still reproduce",
     "oracles": [
-      {"name": "Python standard library json module", "invocation": "json.loads(text, strict=True)", "version_policy": "interpreter-provided; the behaviours relied on (control-character rejection inside strings, leading-zero rejection, duplicate-key acceptance, escaped-lone-surrogate acceptance) are stable documented behaviour", "note": "strict governs raw control characters *inside strings* only; token whitespace handling is identical in both modes, so a strictness claim has to say which of the two it concerns"},
-      {"name": "jq", "invocation": "jq empty", "binary": "/usr/bin/jq", "note": "not `jq -e .`: with -e the exit status also encodes 'the last output value was null or false', so `false` and `null` as whole documents would be misreported as parse failures. `jq empty` exits 0 when the input parsed and 5 on a parse error, which is exactly the recognition question; fixture bytes go to stdin so jq, Python and Pyglot all see identical bytes"}
+      {
+        "name": "Python standard library json module",
+        "invocation": "json.loads(text, strict=True)",
+        "version_policy": "interpreter-provided; the behaviours relied on (control-character rejection inside strings, leading-zero rejection, duplicate-key acceptance, escaped-lone-surrogate acceptance) are stable documented behaviour",
+        "note": "strict governs raw control characters *inside strings* only; token whitespace handling is identical in both modes, so a strictness claim has to say which of the two it concerns"
+      },
+      {
+        "name": "jq",
+        "invocation": "jq empty",
+        "binary": "/usr/bin/jq",
+        "note": "not `jq -e .`: with -e the exit status also encodes 'the last output value was null or false', so `false` and `null` as whole documents would be misreported as parse failures. `jq empty` exits 0 when the input parsed and 5 on a parse error, which is exactly the recognition question; fixture bytes go to stdin so jq, Python and Pyglot all see identical bytes"
+      }
     ],
     "documented_divergences": [
       "bom-prefixed: rejected by Pyglot and by json.loads, accepted by jq (which skips a leading BOM); Python's utf-8-sig decoders would also strip it before json.loads ever sees it",
       "leading-zero (01) and bare-plus (+1): rejected by Pyglot and Python, accepted by jq, whose number lexer is deliberately lenient; RFC 8259 6 has neither form",
-      "extra-top-level-value (null true): rejected by Pyglot and Python, accepted by jq because jq input is a *stream* of JSON texts — two legal documents, not one illegal one. The corpus asks whether one JSON text was given, so this is a context difference rather than a grammar disagreement",
-      "empty-input: rejected by Pyglot (early_eof at 0..0) and by Python ('Expecting value'), accepted by jq for the same stream framing in the other direction — an empty stream holds zero JSON texts and jq reports that as success",
+      "extra-top-level-value (null true): rejected by Pyglot and Python, accepted by jq because jq input is a *stream* of JSON texts \u2014 two legal documents, not one illegal one. The corpus asks whether one JSON text was given, so this is a context difference rather than a grammar disagreement",
+      "empty-input: rejected by Pyglot (early_eof at 0..0) and by Python ('Expecting value'), accepted by jq for the same stream framing in the other direction \u2014 an empty stream holds zero JSON texts and jq reports that as success",
       "escaped-lone-surrogate: accepted by Pyglot and Python (Python decodes it to an unpaired code unit which then fails UTF-8 encoding), rejected by jq as an invalid string; the corpus follows the RFC grammar, which has no surrogate well-formedness condition, not jq's decoding policy",
       "duplicate-keys: accepted by Pyglot, Python and jq alike (Python and jq apply last-wins), so the oracles cannot decide the semantic question; the corpus asserts syntactic acceptance only",
       "spans: neither oracle reports byte spans; span assertions are Pyglot-side evidence only, hand-computed from the fixture bytes",
