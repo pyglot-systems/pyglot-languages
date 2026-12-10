@@ -12,7 +12,7 @@ consumer and target-language decisions, kept out of the description.
 | Status | `candidate` (see *Status* below for what is missing before `usable`) |
 | Grammar | `grammar.pyglot` (parser-only: named terminals, no lexical definitions) |
 | Lexer | `lexer.lex` (native Pyglot lexical notation, one raw-regex rule — see *Lexical capability gaps*) |
-| Corpus | `corpus.json` — 12 valid + 10 invalid cases; `coverage-gaps.json` — 7 declared-unsupported cases |
+| Corpus | `corpus.json` — 17 valid + 11 invalid cases; `coverage-gaps.json` — 7 declared-unsupported cases |
 | Oracle | PUC-Rio `luac5.4 -p` — compared by `scripts/check_lua_oracle.py`, **constrained** (see *Independent comparison*) |
 
 ## Files
@@ -189,21 +189,56 @@ The gap is confirmed to be *inter-token trivia only*: a raw U+000B or U+000C ins
 between tokens (measured above), so `\s`, `\p{White_Space}` or any host `" ".isspace()`-style notion would accept four
 inputs the language rejects while trying to fix two. The target rule is exactly six named ASCII scalars.
 
+### The `\z` escape: measured agreement, and what the corpus can actually pin
+
+`STRING`'s escape set spells the escape as `z[ \t\r\n\v\f]*`. That class is exactly the six-scalar set the trivia
+measurement above established, and it was checked against the reference with a byte-level discriminator: each fixture
+computes the length of the string it builds *and* the bytes that survived, so "the scalar was swallowed by `\z`" and
+"the scalar was left in the value" are two different observations rather than a guess from acceptance.
+
+| Input after `\z` | Lua 5.4.9 (measured value) | This profile | Pinned as |
+|---|---|---|---|
+| a line break plus continuation indentation | `"hello world"` | accepted | `string-z-swallow-newline` (valid) |
+| CRLF then spaces | `"linebreak"` | accepted | same fixture |
+| VT, FF, and a VT-space-tab-FF run | `"ab"`, `"cd"`, `"ef"` — 2 bytes each | accepted | `string-z-vertical-tab-form-feed` (valid) |
+| end of the literal (`"value\z"`) | `"value"` — the eaten run may be empty | accepted | `string-z-end-of-string` (valid) |
+| NBSP, then a plain letter | NBSP survives (4 bytes); `"abc"` | accepted | `string-z-keeps-nbsp-and-next-character` (valid) |
+| a line break with no escape at all | **rejected**: `unfinished string` | rejected, `lexical_failure` 184..185 | `string-raw-newline` (invalid) |
+
+**Which of those claims are executable and which are recorded measurements.** Acceptance discriminates for the
+newline-swallowing rows: the string content class forbids a raw line break, so a `\z` that did not eat line breaks would
+fail to lex rather than lex wrongly, and `"value\z"` fails outright if the quantifier is `+` instead of `*`. Those are
+fixtures. VT and FF membership does *not* discriminate by acceptance, because raw VT and FF are legal short-string
+content — a rule whose `\z` class omitted them would parse every fixture here and still decode different strings. Since
+this profile deliberately models no value normalization, that claim cannot be asserted through the runner; it is recorded
+as the measured byte lengths in the table, and the fixtures themselves assert those lengths with `assert(#s == …)`, so
+`lua5.4 languages/lua-5.4-expanded/fixtures/valid/string-z-*.lua` re-checks them against the reference whenever anyone
+cares to. NBSP surviving rather than being eaten is the same finding as in the trivia table, seen from the escape side:
+`\z` has no Unicode whitespace notion.
+
+**No raw line break in a short literal.** Lua 5.4 rejects a bare newline inside `"…"` — only `\z` or a backslash before
+the break may cross a line — and this profile rejects it too, at 184..185 of the fixture. That agreement is pinned
+because it is the assumption a reader is most likely to import from another language, and a fixture that fails says so
+more reliably than a paragraph of prose.
+
 ## Corpus
 
 ```sh
-pyglot-lab corpus languages/lua-5.4-expanded/corpus.json          # 22 cases
+pyglot-lab corpus languages/lua-5.4-expanded/corpus.json          # 28 cases
 pyglot-lab corpus languages/lua-5.4-expanded/coverage-gaps.json   #  7 cases
 ```
 
-- 12 valid fixtures. Each must be accepted by the real scanner and the real parser.
-- 10 invalid fixtures. Each pins the failure **category and the UTF-8 byte span**, so a regression that moves the
+- 17 valid fixtures. Each must be accepted by the real scanner and the real parser.
+- 11 invalid fixtures. Each pins the failure **category and the UTF-8 byte span**, so a regression that moves the
   reported location is visible. Categories used: `lexical_failure`, `unexpected_token`, `early_eof`. No case asserts
   `internal` or `parse_conflict` — an infrastructure error or a grammar-generation conflict is never a legitimate
   rejection of a source-language input.
-- 5 gap fixtures in the second manifest, asserting the current rejection with category and span. `long-comment` is the
+- 7 gap fixtures in the second manifest, asserting the current rejection with category and span. `long-comment` is the
   interesting one: its failure is reported at the token `comment` (bytes 82..89), i.e. the mis-lexed prose of the
   swallowed long comment — evidence that this gap produces wrong tokens rather than a clean diagnostic.
+
+- The `\z` fixtures assert their own byte lengths, so `lua5.4 languages/lua-5.4-expanded/fixtures/valid/string-z-*.lua`
+  re-checks the value-level claims against the reference interpreter; the corpus run itself only parses.
 
 A gap that gets closed turns `coverage-gaps.json` red. That is deliberate: the fixture then belongs in `corpus.json`
 and the declaration has to be updated in the same change.

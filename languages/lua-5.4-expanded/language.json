@@ -59,8 +59,8 @@
   "test_corpus": {
     "manifest": "corpus.json",
     "runner": "pyglot-lab corpus CORPUS.json (one scanner and parser plan per description)",
-    "valid_cases": 12,
-    "invalid_cases": 10,
+    "valid_cases": 17,
+    "invalid_cases": 11,
     "invalid_failure_categories": [
       "lexical_failure",
       "unexpected_token",

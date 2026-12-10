@@ -2,28 +2,200 @@
   "grammar": "grammar.pyglot",
   "lexer": "lexer.lex",
   "cases": [
-    {"name": "attribute-close", "input": "fixtures/valid/attribute-close.lua", "accepted": true},
-    {"name": "attribute-const", "input": "fixtures/valid/attribute-const.lua", "accepted": true},
-    {"name": "attribute-list", "input": "fixtures/valid/attribute-list.lua", "accepted": true},
-    {"name": "attribute-unknown-name", "input": "fixtures/valid/attribute-unknown-name.lua", "accepted": true},
-    {"name": "call-shapes", "input": "fixtures/valid/call-shapes.lua", "accepted": true},
-    {"name": "control-flow-and-operators", "input": "fixtures/valid/control-flow-and-operators.lua", "accepted": true},
-    {"name": "functions-calls-and-tables", "input": "fixtures/valid/functions-calls-and-tables.lua", "accepted": true},
-    {"name": "goto-label", "input": "fixtures/valid/goto-label.lua", "accepted": true},
-    {"name": "numerals", "input": "fixtures/valid/numerals.lua", "accepted": true},
-    {"name": "operators-and-precedence", "input": "fixtures/valid/operators-and-precedence.lua", "accepted": true},
-    {"name": "suffix-and-call-chains", "input": "fixtures/valid/suffix-and-call-chains.lua", "accepted": true},
-    {"name": "varargs-and-multiple-return", "input": "fixtures/valid/varargs-and-multiple-return.lua", "accepted": true},
-
-    {"name": "assign-to-call", "input": "fixtures/invalid/assign-to-call.lua", "accepted": false, "failure_kind": "unexpected_token", "span": {"start": 163, "end": 164}},
-    {"name": "bare-variable-statement", "input": "fixtures/invalid/bare-variable-statement.lua", "accepted": false, "failure_kind": "early_eof", "span": {"start": 156, "end": 156}},
-    {"name": "malformed-string-escape", "input": "fixtures/invalid/malformed-string-escape.lua", "accepted": false, "failure_kind": "lexical_failure", "span": {"start": 16, "end": 17}},
-    {"name": "mismatched-block-close", "input": "fixtures/invalid/mismatched-block-close.lua", "accepted": false, "failure_kind": "unexpected_token", "span": {"start": 24, "end": 25}},
-    {"name": "missing-block-end", "input": "fixtures/invalid/missing-block-end.lua", "accepted": false, "failure_kind": "early_eof", "span": {"start": 69, "end": 69}},
-    {"name": "missing-then", "input": "fixtures/invalid/missing-then.lua", "accepted": false, "failure_kind": "unexpected_token", "span": {"start": 31, "end": 36}},
-    {"name": "statement-after-return", "input": "fixtures/invalid/statement-after-return.lua", "accepted": false, "failure_kind": "unexpected_token", "span": {"start": 7, "end": 12}},
-    {"name": "unclosed-table", "input": "fixtures/invalid/unclosed-table.lua", "accepted": false, "failure_kind": "early_eof", "span": {"start": 22, "end": 22}},
-    {"name": "unknown-character", "input": "fixtures/invalid/unknown-character.lua", "accepted": false, "failure_kind": "lexical_failure", "span": {"start": 16, "end": 17}},
-    {"name": "unterminated-string", "input": "fixtures/invalid/unterminated-string.lua", "accepted": false, "failure_kind": "lexical_failure", "span": {"start": 14, "end": 15}}
+    {
+      "name": "attribute-close",
+      "input": "fixtures/valid/attribute-close.lua",
+      "accepted": true
+    },
+    {
+      "name": "attribute-const",
+      "input": "fixtures/valid/attribute-const.lua",
+      "accepted": true
+    },
+    {
+      "name": "attribute-list",
+      "input": "fixtures/valid/attribute-list.lua",
+      "accepted": true
+    },
+    {
+      "name": "attribute-unknown-name",
+      "input": "fixtures/valid/attribute-unknown-name.lua",
+      "accepted": true
+    },
+    {
+      "name": "call-shapes",
+      "input": "fixtures/valid/call-shapes.lua",
+      "accepted": true
+    },
+    {
+      "name": "control-flow-and-operators",
+      "input": "fixtures/valid/control-flow-and-operators.lua",
+      "accepted": true
+    },
+    {
+      "name": "functions-calls-and-tables",
+      "input": "fixtures/valid/functions-calls-and-tables.lua",
+      "accepted": true
+    },
+    {
+      "name": "goto-label",
+      "input": "fixtures/valid/goto-label.lua",
+      "accepted": true
+    },
+    {
+      "name": "numerals",
+      "input": "fixtures/valid/numerals.lua",
+      "accepted": true
+    },
+    {
+      "name": "operators-and-precedence",
+      "input": "fixtures/valid/operators-and-precedence.lua",
+      "accepted": true
+    },
+    {
+      "name": "string-backslash-newline-escape",
+      "input": "fixtures/valid/string-backslash-newline-escape.lua",
+      "accepted": true
+    },
+    {
+      "name": "string-z-end-of-string",
+      "input": "fixtures/valid/string-z-end-of-string.lua",
+      "accepted": true
+    },
+    {
+      "name": "string-z-keeps-nbsp-and-next-character",
+      "input": "fixtures/valid/string-z-keeps-nbsp-and-next-character.lua",
+      "accepted": true
+    },
+    {
+      "name": "string-z-swallow-newline",
+      "input": "fixtures/valid/string-z-swallow-newline.lua",
+      "accepted": true
+    },
+    {
+      "name": "string-z-vertical-tab-form-feed",
+      "input": "fixtures/valid/string-z-vertical-tab-form-feed.lua",
+      "accepted": true
+    },
+    {
+      "name": "suffix-and-call-chains",
+      "input": "fixtures/valid/suffix-and-call-chains.lua",
+      "accepted": true
+    },
+    {
+      "name": "varargs-and-multiple-return",
+      "input": "fixtures/valid/varargs-and-multiple-return.lua",
+      "accepted": true
+    },
+    {
+      "name": "assign-to-call",
+      "input": "fixtures/invalid/assign-to-call.lua",
+      "accepted": false,
+      "failure_kind": "unexpected_token",
+      "span": {
+        "start": 163,
+        "end": 164
+      }
+    },
+    {
+      "name": "bare-variable-statement",
+      "input": "fixtures/invalid/bare-variable-statement.lua",
+      "accepted": false,
+      "failure_kind": "early_eof",
+      "span": {
+        "start": 156,
+        "end": 156
+      }
+    },
+    {
+      "name": "malformed-string-escape",
+      "input": "fixtures/invalid/malformed-string-escape.lua",
+      "accepted": false,
+      "failure_kind": "lexical_failure",
+      "span": {
+        "start": 16,
+        "end": 17
+      }
+    },
+    {
+      "name": "mismatched-block-close",
+      "input": "fixtures/invalid/mismatched-block-close.lua",
+      "accepted": false,
+      "failure_kind": "unexpected_token",
+      "span": {
+        "start": 24,
+        "end": 25
+      }
+    },
+    {
+      "name": "missing-block-end",
+      "input": "fixtures/invalid/missing-block-end.lua",
+      "accepted": false,
+      "failure_kind": "early_eof",
+      "span": {
+        "start": 69,
+        "end": 69
+      }
+    },
+    {
+      "name": "missing-then",
+      "input": "fixtures/invalid/missing-then.lua",
+      "accepted": false,
+      "failure_kind": "unexpected_token",
+      "span": {
+        "start": 31,
+        "end": 36
+      }
+    },
+    {
+      "name": "statement-after-return",
+      "input": "fixtures/invalid/statement-after-return.lua",
+      "accepted": false,
+      "failure_kind": "unexpected_token",
+      "span": {
+        "start": 7,
+        "end": 12
+      }
+    },
+    {
+      "name": "string-raw-newline",
+      "input": "fixtures/invalid/string-raw-newline.lua",
+      "accepted": false,
+      "failure_kind": "lexical_failure",
+      "span": {
+        "start": 184,
+        "end": 185
+      }
+    },
+    {
+      "name": "unclosed-table",
+      "input": "fixtures/invalid/unclosed-table.lua",
+      "accepted": false,
+      "failure_kind": "early_eof",
+      "span": {
+        "start": 22,
+        "end": 22
+      }
+    },
+    {
+      "name": "unknown-character",
+      "input": "fixtures/invalid/unknown-character.lua",
+      "accepted": false,
+      "failure_kind": "lexical_failure",
+      "span": {
+        "start": 16,
+        "end": 17
+      }
+    },
+    {
+      "name": "unterminated-string",
+      "input": "fixtures/invalid/unterminated-string.lua",
+      "accepted": false,
+      "failure_kind": "lexical_failure",
+      "span": {
+        "start": 14,
+        "end": 15
+      }
+    }
   ]
 }
