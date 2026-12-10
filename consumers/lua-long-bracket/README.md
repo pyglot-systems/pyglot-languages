@@ -18,7 +18,7 @@ export CARGO_TARGET_DIR=$HOME/target          # any writable target directory
 cargo test                                     # offline works once the pinned core is in the cargo cache
 ```
 
-`cargo test` output of record: `test result: ok. 10 passed; 0 failed`. The core revision is
+`cargo test` output of record: `test result: ok. 12 passed; 0 failed`. The core revision is
 the one in [`tools/pyglot-pin.json`](../../tools/pyglot-pin.json);
 `scripts/validate_collection.py` asserts this crate's dependency rev equals it, so the pin
 stays declared in exactly one place.
@@ -39,7 +39,10 @@ stays declared in exactly one place.
   `eof_location` and `no_token_cause` re-derive the same lookahead without moving the
   cursor; `bump` is the only effectful step, and it moves past the acquired span, so a
   committed token is never re-tokenized. The parity test asserts that a source without
-  long brackets tokenizes byte-for-byte like the pinned `GlobalScanner`.
+  long brackets tokenizes byte-for-byte like the pinned `GlobalScanner`. Two further pins cover the negative and the
+  boundary side of byte stepping: an unterminated bracket fails at its own opener span with no `STRING` committed
+  (the rest of the file is not silently swallowed into one token), and multi-byte content is stepped in whole scalars
+  so the stepping cursor never lands inside a scalar.
 * **Value normalization stays out.** Dropping the newline immediately after an opener is a
   semantic concern of whoever consumes the `STRING` terminal, not part of acquisition.
 

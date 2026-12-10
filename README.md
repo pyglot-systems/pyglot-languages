@@ -79,7 +79,7 @@ two adjacent long strings into one token.
 [`consumers/lua-long-bracket/`](consumers/lua-long-bracket/README.md) turns that recorded gap into evidence about the
 boundary: with the delimiter count held in host state and the closer question still answered by the pinned generated
 scanner, the long-bracket inputs the description rejects parse through the real ELR(1) parser with exact global spans
-(`cargo test` → `10 passed; 0 failed`). Its README lists what this measured about the public acquisition API — including
+(`cargo test` → `12 passed; 0 failed`). Its README lists what this measured about the public acquisition API — including
 where the API does not yet express what a *streaming* consumer needs, which is reported rather than worked around.
 
 ## License

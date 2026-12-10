@@ -209,3 +209,42 @@ fn discovered_levels_are_the_delimiter_counts_present_in_the_source() {
 	let text = "local x = [==[ a ]==] .. [=[ b ]=] .. [[ c ]]";
 	assert_eq!(discover_levels(text), vec![0, 1, 2]);
 }
+
+#[test]
+fn unterminated_long_bracket_fails_without_swallowing_the_rest_of_the_source() {
+	// The common malformed case: an opener with no closer at all. The failure must be
+	// acquisition-local - it names where the bracket started - and must not quietly turn
+	// the remainder of the file into one string token.
+	let text = "local a = [[ content\nlocal b = 1\n";
+	let acquirer = acquirer_for(text);
+	let error = acquirer.parse(text).expect_err("an unterminated long bracket is not valid input");
+	assert!(!error.tokens.iter().any(|token| token.terminal == "STRING"), "no STRING may be committed: {:?}", error.tokens);
+	let last = error.tokens.last().expect("the tokens before the opener are committed");
+	assert_eq!((last.terminal.as_str(), last.start, last.end), ("ASSIGN", 8, 9));
+	let mut source = acquirer.source(text);
+	while source.peek().is_some() {
+		source.bump();
+	}
+	assert_eq!(
+		source.no_token_cause(),
+		NoTokenCause::LexicalFailure { span: Some(pyglot::pilot::TargetSpan { start: 10, end: text.len() }) },
+		"the failure names the bracket rather than a guessed position"
+	);
+}
+
+#[test]
+fn multibyte_content_is_stepped_by_whole_scalars() {
+	// Content stepping is byte arithmetic, so a cursor landing inside a multi-byte
+	// scalar would panic on the next slice. Whole-scalar stepping is what keeps it on a
+	// boundary, and the closer after the scalars must still be found at its own byte.
+	let text = "local s = [[ \u{e9} \u{1f600} ]] more\n";
+	let acquirer = acquirer_for(text);
+	let tokens = acquirer.acquire(text);
+	let string = tokens.iter().find(|token| token.terminal == "STRING").expect("one STRING token");
+	assert_eq!(
+		(string.start, string.end),
+		bracket_span(text, 10, 0),
+		"the closer after multi-byte content ends the token at its own byte"
+	);
+	assert_eq!(&text[string.start..string.end], "[[ \u{e9} \u{1f600} ]]");
+}
