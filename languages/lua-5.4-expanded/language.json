@@ -6,7 +6,7 @@
   "profile": "expanded-syntax",
   "default": false,
   "subset_status": "subset",
-  "subset_scope": "Lua 5.4 *syntax* subset: the expression-and-statement workload the pinned scanner and parser accept over the whole corpus (blocks, all five control-flow forms, goto and labels, local and global function definitions, calls and the full prefixexp suffix/call chain, table constructors, multiple assignment, local attributes, the complete 5.4 operator set, varargs, return). Not full Lua 5.4: long-bracket strings, long comments and the leading interpreter line are lexically out of scope, and a statement may not begin with a parenthesized call prefix. Recognition only — no evaluation, no number or string decoding policy, no goto/label scope or attribute-meaning checks.",
+  "subset_scope": "Lua 5.4 *syntax* subset: the expression-and-statement workload the pinned scanner and parser accept over the whole corpus (blocks, all five control-flow forms, goto and labels, local and global function definitions, calls and the full prefixexp suffix/call chain, table constructors, multiple assignment, local attributes, the complete 5.4 operator set, varargs, return). Not full Lua 5.4: long-bracket strings, long comments and the leading interpreter line are lexically out of scope, and a statement may not begin with a parenthesized call prefix. Recognition only \u2014 no evaluation, no number or string decoding policy, no goto/label scope or attribute-meaning checks.",
   "status": "candidate",
   "entry": {
     "grammar": "grammar.pyglot",
@@ -24,7 +24,7 @@
     "local declarations with an optional explist, and Lua 5.4 local attributes: an attribute `<name>` follows the name it binds to, and any name in the list may be plain",
     "local function and global function definitions with dotted and colon names (function a.b.c:d)",
     "calls: parenthesized arguments, the paren-less string argument, the paren-less table constructor argument, method calls with implicit self, and calls in expression position",
-    "the full prefixexp suffix chain: NAME or a parenthesized expression followed by any interleaving of field suffixes (.name), index suffixes ([exp]) and call suffixes — including multi-level chains such as `store:add(40):rename(\"depot\")`",
+    "the full prefixexp suffix chain: NAME or a parenthesized expression followed by any interleaving of field suffixes (.name), index suffixes ([exp]) and call suffixes \u2014 including multi-level chains such as `store:add(40):rename(\"depot\")`",
     "table constructors with all three field forms ([exp] = exp, name = exp, positional exp) and both separators (comma, semicolon), including a trailing separator",
     "multiple assignment with suffixed targets (t.a[1], u.b = ...)",
     "the complete Lua 5.4 operator set with its precedence chain: or, and, comparison, |, ~, &, <</>>, .. (right associative), +-, *///%, unary not/-/#/~, ^ (right associative, binds tighter than unary minus)",
@@ -36,20 +36,23 @@
   ],
   "known_unsupported": [
     "long-bracket strings `[[...]]` and `[==[ ... ]==]`: the closing delimiter must match the `=`-count of the opener, which is remembered state, not a regular language. A bounded regex was measured and rejected: with the scanner's longest-match arbitration `[[one]] ... [[two]]` collapses into one token spanning both statements, and `[=[a ]] b]=]` truncates at the inner `]]`. See README 'Why finite scanning cannot express long brackets' and the acquisition consumer's own fixtures for what a host-side stateful layer needs.",
-    "long comments `--[[...]]` and `--[==[...]==]`: same delimiter-pairing problem, and worse — the authored line-comment skip rule wins first, so a long comment swallows the rest of its opening line and the following comment prose is lexed as code (the gap corpus pins the resulting parse failure, which is a mis-lex rather than a clean lexical error).",
-    "the leading interpreter line `#!/usr/bin/env lua`: valid only at byte 0 of a file, which a globally-valid lexical rule cannot express — adding `#` to end-of-line as a skip rule is refused by the scanner validator itself with a conflict witness against the length operator `#`, so the naive rule does not even build. See README 'Why finite scanning cannot express the interpreter line'.",
+    "long comments `--[[...]]` and `--[==[...]==]`: same delimiter-pairing problem, and worse \u2014 the authored line-comment skip rule wins first, so a long comment swallows the rest of its opening line and the following comment prose is lexed as code (the gap corpus pins the resulting parse failure, which is a mis-lex rather than a clean lexical error).",
+    "the leading interpreter line `#!/usr/bin/env lua`: valid only at byte 0 of a file, which a globally-valid lexical rule cannot express \u2014 adding `#` to end-of-line as a skip rule is refused by the scanner validator itself with a conflict witness against the length operator `#`, so the naive rule does not even build. See README 'Why finite scanning cannot express the interpreter line'.",
     "a statement that begins with a parenthesized call prefix, `(f)()` or `(function() ... end)()`: admitting it together with the call continuation `Expr -> Expr args` is not decidable with one lookahead token (minimized witness in grammar.pyglot and README); the profile keeps the call continuation, which the corpus depends on, and declares this shape unsupported. A call on a parenthesized expression *in expression position* (`(f)()` as a value, `(\"a\"..\"b\"):upper()`) is covered.",
     "a statement-level call chain whose prefix is itself a call, `f()(x)()`: same LR(1) boundary as the parenthesized call prefix, so the same declaration covers it.",
     "semantic and context checks that `luac -p` also reports: goto into the scope of a label, `local x <const>` without an initializer, unknown attribute names, numeric-for step constants, duplicate labels. This is a syntax profile: those inputs are accepted here and rejected by the oracle, and the oracle script records which cases are deliberately not authoritative.",
     "label-statement placement rules, the `break`-must-be-last-in-block rule, and the restriction that `<const>` locals are immutable: all compile-time semantics, outside recognition",
     "number and string *value* semantics: the description recognises numeral and string lexemes and reports their exact spans; it does not decode values, decide float/integer representation, or apply a UTF-8 policy",
-    "goto/label well-formedness, varargs outside a vararg function, and every other Lua compile-time constraint"
+    "goto/label well-formedness, varargs outside a vararg function, and every other Lua compile-time constraint",
+    "vertical tab (U+000B) and form feed (U+000C) as inter-token whitespace. Lua 5.4.9's lexer treats exactly {U+0020, U+0009, U+000A, U+000D, U+000B, U+000C} as trivia - measured with `lua5.4` and `luac5.4 -p`, which accept each of those scalars both between `local` and its name and between two statements - while this profile's WHITESPACE rule names only the first four, so `local\\va = 1` fails as `lexical_failure` at the scalar's own byte. The faithful spelling is `WHITESPACE = [\" \" \\t \\r \\n \\v \\f]+ -> skip`, which needs named scalar escapes usable inside a character class (the same missing capability as G1 for STRING), so it is a one-rule migration once that lands and not a restructure. This is deliberately not treated as a Unicode whitespace question: U+00A0, U+0085, U+2028 and U+3000 are all rejected by Lua 5.4.9 (measured), so a \\s or general-category class would widen the language in the wrong direction. fixtures/unsupported pins the current narrower behaviour, and scripts/check_lua_oracle.py keeps asserting the reference accepts both fixtures."
   ],
   "provenance": {
     "origin": "pyglot-examples crates/pyglot-lab/grammars/lua54-expanded.pyglot and lua54-expanded.lex at revision b4090985f47f292c84ccef963e5766eb08528daf. The grammar was authored independently in that repository; this copy carries three recorded corrections: the prefixexp suffix loop accepts call suffixes (the origin could not parse a call in expression position, which broke two of its own valid inputs), statements no longer admit a parenthesized call prefix (LR(1) undecidable, see the note in grammar.pyglot), and Lua 5.4 local attributes were added. The lexer was re-authored in native Pyglot lexical notation, keeping a raw regex only for short strings.",
     "fixture_seeds": "independently authored for this description; no fixture was copied from Lua.org, the reference manual, or the PUC-Rio test suite",
-    "spec_references": ["Lua 5.4 Reference Manual, §2 Values and Types, §3 Language Concepts, §3.4.11 Calls, §3.4.9 Statements, §9 Complete Syntax of Lua (PUC-Rio, Lua 5.4)"],
-    "third_party": "none — no external grammar source, test corpus or specification text is incorporated; the manual was consulted for construct names and precedence, and every fixture is original",
+    "spec_references": [
+      "Lua 5.4 Reference Manual, \u00a72 Values and Types, \u00a73 Language Concepts, \u00a73.4.11 Calls, \u00a73.4.9 Statements, \u00a79 Complete Syntax of Lua (PUC-Rio, Lua 5.4)"
+    ],
+    "third_party": "none \u2014 no external grammar source, test corpus or specification text is incorporated; the manual was consulted for construct names and precedence, and every fixture is original",
     "oracle_note": "luac (Lua 5.4.9 at the time of writing) is a *compiler* oracle: `luac -p` parses and compiles, so it reports context and semantic errors as well as syntax errors. It is therefore authoritative for 'is this accepted by the reference implementation' and not authoritative for 'is this Lua syntax'; the one fixture where that distinction matters (attribute-unknown-name) is a named divergence in scripts/check_lua_oracle.py rather than a silent exception."
   },
   "license": "MIT OR Apache-2.0",
@@ -58,22 +61,35 @@
     "runner": "pyglot-lab corpus CORPUS.json (one scanner and parser plan per description)",
     "valid_cases": 12,
     "invalid_cases": 10,
-    "invalid_failure_categories": ["lexical_failure", "unexpected_token", "early_eof"],
-    "excluded_failure_categories": ["internal", "parse_conflict"],
+    "invalid_failure_categories": [
+      "lexical_failure",
+      "unexpected_token",
+      "early_eof"
+    ],
+    "excluded_failure_categories": [
+      "internal",
+      "parse_conflict"
+    ],
     "note": "No conformance case asserts internal or parse_conflict: an infrastructure error, a budget exhaustion or a grammar-generation conflict is never a legitimate rejection of a source-language input. Invalid cases pin the failure category *and* the UTF-8 byte span, so a scanner or parser regression that changes the reported location is visible. Constructs that are valid Lua but unsupported here are NOT asserted as invalid; they live in coverage-gaps.json."
   },
   "coverage_gaps": {
     "manifest": "coverage-gaps.json",
     "fixture_directory": "fixtures/unsupported",
-    "note": "Each listed input is valid Lua 5.4 — scripts/check_lua_oracle.py asserts the reference compiler accepts every one of them — and is rejected by this profile. The gap manifest is run through the same pinned runner and asserts the current rejection *and* its category and span, so a gap that silently changes shape is caught, and a gap that is closed turns the run red until the fixture moves into corpus.json and this declaration is updated. Gap cases are never mixed into corpus.json, because 'this profile rejects it' is not the same claim as 'this input is invalid Lua'."
+    "note": "Each listed input is valid Lua 5.4 \u2014 scripts/check_lua_oracle.py asserts the reference compiler accepts every one of them \u2014 and is rejected by this profile. The gap manifest is run through the same pinned runner and asserts the current rejection *and* its category and span, so a gap that silently changes shape is caught, and a gap that is closed turns the run red until the fixture moves into corpus.json and this declaration is updated. Gap cases are never mixed into corpus.json, because 'this profile rejects it' is not the same claim as 'this input is invalid Lua'."
   },
   "independent_comparison": {
-    "method": "python3 scripts/check_lua_oracle.py — every corpus, gap and unsupported fixture is run through the pinned pyglot-lab corpus runner (real scanner and parser) and through `luac5.4 -p`; the expected relation is valid→both accept, invalid→both reject, declared-unsupported→oracle accepts while the profile rejects. Any disagreement must be a named documented divergence, and a documented divergence that stops reproducing fails the run.",
+    "method": "python3 scripts/check_lua_oracle.py \u2014 every corpus, gap and unsupported fixture is run through the pinned pyglot-lab corpus runner (real scanner and parser) and through `luac5.4 -p`; the expected relation is valid\u2192both accept, invalid\u2192both reject, declared-unsupported\u2192oracle accepts while the profile rejects. Any disagreement must be a named documented divergence, and a documented divergence that stops reproducing fails the run.",
     "oracles": [
-      {"name": "PUC-Rio luac 5.4", "invocation": "luac5.4 -p FILE", "binary": "/usr/bin/luac5.4", "version_policy": "Lua 5.4.9 at the time of writing; the behaviours relied on (long-bracket and attribute acceptance, `return` must be last, attribute-name rejection) are stable documented Lua 5.4 behaviour", "note": "`-p` compiles without writing output, so it also reports context and semantic errors; see provenance.oracle_note for where it is therefore not authoritative"}
+      {
+        "name": "PUC-Rio luac 5.4",
+        "invocation": "luac5.4 -p FILE",
+        "binary": "/usr/bin/luac5.4",
+        "version_policy": "Lua 5.4.9 at the time of writing; the behaviours relied on (long-bracket and attribute acceptance, `return` must be last, attribute-name rejection) are stable documented Lua 5.4 behaviour",
+        "note": "`-p` compiles without writing output, so it also reports context and semantic errors; see provenance.oracle_note for where it is therefore not authoritative"
+      }
     ],
     "documented_divergences": [
-      "attribute-unknown-name: accepted by Pyglot (Lua 5.4 syntax takes any NAME between `<` and `>`), rejected by `luac -p` with 'unknown attribute' — a compile-time semantic check, not a syntax error; the corpus keeps the syntax claim",
+      "attribute-unknown-name: accepted by Pyglot (Lua 5.4 syntax takes any NAME between `<` and `>`), rejected by `luac -p` with 'unknown attribute' \u2014 a compile-time semantic check, not a syntax error; the corpus keeps the syntax claim",
       "declared coverage gaps (long-bracket-string, long-comment, interpreter-line, call-chain-statement, parenthesized-call-statement): accepted by `luac -p`, rejected by this profile; these are coverage statements about Pyglot, not disagreements about Lua, and they are asserted in coverage-gaps.json in both directions",
       "spans: no Lua oracle reports byte spans; span assertions in corpus.json and coverage-gaps.json are Pyglot-side evidence only, produced by the pinned runner and reviewed against the fixture bytes",
       "context and semantic checks (goto into a label's scope, `<const>` without an initializer, duplicate labels, `break` placement): luac rejects them, this syntax profile does not claim them either way, and no fixture asserts either verdict"

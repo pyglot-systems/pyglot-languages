@@ -12,7 +12,7 @@ consumer and target-language decisions, kept out of the description.
 | Status | `candidate` (see *Status* below for what is missing before `usable`) |
 | Grammar | `grammar.pyglot` (parser-only: named terminals, no lexical definitions) |
 | Lexer | `lexer.lex` (native Pyglot lexical notation, one raw-regex rule — see *Lexical capability gaps*) |
-| Corpus | `corpus.json` — 12 valid + 10 invalid cases; `coverage-gaps.json` — 5 declared-unsupported cases |
+| Corpus | `corpus.json` — 12 valid + 10 invalid cases; `coverage-gaps.json` — 7 declared-unsupported cases |
 | Oracle | PUC-Rio `luac5.4 -p` — compared by `scripts/check_lua_oracle.py`, **constrained** (see *Independent comparison*) |
 
 ## Files
@@ -91,6 +91,7 @@ by moving real programs into the invalid column.
 | `interpreter-line.lua` | a `#` first line is a comment only at byte 0 | position-dependent rule participation |
 | `call-chain-statement.lua` | `f()(x)()` — a statement whose prefix is itself a call | LR(1) boundary, see below |
 | `parenthesized-call-statement.lua` | `(make())()` — a statement that begins with a parenthesized call prefix | LR(1) boundary, see below |
+| `vertical-tab-whitespace.lua`, `form-feed-whitespace.lua` | U+000B and U+000C are trivia in Lua 5.4.9 (measured); this profile's `WHITESPACE` rule names four scalars, so the first of them fails as `lexical_failure` at its own byte | named scalar escapes inside a native character class — then a one-rule migration, see "Inter-token whitespace" below |
 
 **The statement-prefix boundary, stated exactly.** Lua's `functioncall`-as-statement plus `expr -> expr args` means a
 `(` after a completed prefix expression must *simultaneously* shift (as a call continuation, which Lua's greedy reading
@@ -163,11 +164,36 @@ position, so `TokenSource::eof_location`'s post-whitespace position is not obtai
 for the core lexical owner, reported with their discriminating experiments. They are not papered over with a Lua-specific
 hook, a lexer mode, or a bounded regex.
 
+### Inter-token whitespace: measured narrower than Lua 5.4
+
+Measured with Lua 5.4.9 (`lua5.4` to run, `luac5.4 -p` to parse) using each candidate scalar between `local` and its
+name *and* between two statements, so a scalar only counts as trivia if the program runs and prints `3`:
+
+| Scalar between tokens | Lua 5.4.9 (run and parse) | This profile |
+|---|---|---|
+| U+0020 space, U+0009 tab, U+000A LF, U+000D CR | trivia | trivia |
+| **U+000B vertical tab, U+000C form feed** | **trivia** | **rejected** (`lexical_failure` at the scalar's byte) |
+| U+0000 NUL, U+001C file separator | rejected | rejected |
+| U+00A0 NBSP, U+0085 NEL, U+2028 line separator, U+3000 ideographic space | rejected | rejected |
+
+So this profile is narrower than the language by exactly two scalars, and the gap is declared rather than smoothed
+over: `fixtures/unsupported/vertical-tab-whitespace.lua` and `form-feed-whitespace.lua` are valid Lua 5.4 — both
+reference tools accept them, and the differential keeps asserting that — and pin the rejection and its span. The
+faithful rule is `WHITESPACE = [" " \t \r \n \v \f]+ -> skip`; it cannot be written today because native character
+classes have no named scalar escape for U+000B and U+000C (the same gap as G1 for `STRING`), so the fix is a one-rule
+migration once that capability exists.
+
+The gap is confirmed to be *inter-token trivia only*: a raw U+000B or U+000C inside a short string and inside a line comment is accepted by Lua 5.4.9 and by this profile alike (measured), because `STRING` excludes only quote, backslash, CR and LF and `LINE_COMMENT` runs to the first CR or LF. So the migration touches one rule and nothing else.
+
+**This is not an invitation to use a Unicode whitespace class.** Lua 5.4.9 rejects NBSP, NEL, U+2028 and U+3000
+between tokens (measured above), so `\s`, `\p{White_Space}` or any host `" ".isspace()`-style notion would accept four
+inputs the language rejects while trying to fix two. The target rule is exactly six named ASCII scalars.
+
 ## Corpus
 
 ```sh
 pyglot-lab corpus languages/lua-5.4-expanded/corpus.json          # 22 cases
-pyglot-lab corpus languages/lua-5.4-expanded/coverage-gaps.json   #  5 cases
+pyglot-lab corpus languages/lua-5.4-expanded/coverage-gaps.json   #  7 cases
 ```
 
 - 12 valid fixtures. Each must be accepted by the real scanner and the real parser.
