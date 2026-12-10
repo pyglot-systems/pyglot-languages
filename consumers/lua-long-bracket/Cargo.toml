@@ -1,0 +1,12 @@
+[package]
+name = "lua-long-bracket"
+version = "0.1.0"
+edition = "2021"
+description = "Stateful long-bracket token-acquisition consumer for the lua-5.4-expanded description"
+license = "Apache-2.0 OR MIT"
+publish = false
+
+[dependencies]
+# The pin of record is tools/pyglot-pin.json; scripts/validate_collection.py asserts this
+# rev equals core.revision there. No generated Cargo.lock is tracked in this repository.
+pyglot = { git = "https://github.com/pyglot-systems/pyglot", package = "pyglot", rev = "321e0fc6511b4dde4ea1b906efc69689e8e8dbda" }

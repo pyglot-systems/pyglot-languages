@@ -42,6 +42,9 @@ installed copy; the consumer's own configuration is not edited and the tested so
 - `scripts/` — collection validation and oracle-differential tooling (stdlib Python; no build step).
 - `tools/` — `pyglot-pin.json`, the canonical declaration of the Pyglot and runner revisions the corpora are verified
   against. It is the only place those revisions are written down.
+- `consumers/<name>/` — small Rust crates that consume a description through the public core API to demonstrate a
+  construct the description itself cannot carry. They are evidence about a boundary, not scanner libraries: no lexer
+  modes, no language semantics, no core hooks. `consumers/lua-long-bracket/` is the current one.
 
 ## Status
 
@@ -72,6 +75,12 @@ Recognition capability limits found while building these descriptions are record
 (the JSON and Lua `Lexical capability gaps` sections) instead of being worked around silently — for example, Lua
 long-bracket delimiters need remembered state, and a bounded regex for them was measured rather than assumed: it merges
 two adjacent long strings into one token.
+
+[`consumers/lua-long-bracket/`](consumers/lua-long-bracket/README.md) turns that recorded gap into evidence about the
+boundary: with the delimiter count held in host state and the closer question still answered by the pinned generated
+scanner, the long-bracket inputs the description rejects parse through the real ELR(1) parser with exact global spans
+(`cargo test` → `10 passed; 0 failed`). Its README lists what this measured about the public acquisition API — including
+where the API does not yet express what a *streaming* consumer needs, which is reported rather than worked around.
 
 ## License
 

@@ -150,11 +150,18 @@ raw. Closing G1+G2 makes `STRING` fully native; G3 is what makes retention expen
 validator checks declared capability against the raw regexes actually present.
 
 *Acquisition gaps* (the construct is not regular, so no notation change fixes it): long-bracket strings and long
-comments need remembered delimiter state; the interpreter line needs position-dependent participation. A host can
-supply that state today — the parser accepts any `TokenSource` — but the contract a stateful acquisition consumer
-needs (resume the generated scanner at a host-chosen cursor, observe or exclude a skip rule's decision) is not part
-of the pinned scanner API yet. That gap, with its discriminating experiments, is reported to the core lexical owner;
-it is not papered over with a Lua-specific hook or a bounded regex.
+comments need remembered delimiter state; the interpreter line needs position-dependent participation.
+
+This was tested rather than argued, in [`consumers/lua-long-bracket/`](../../consumers/lua-long-bracket/README.md): the
+pinned core does expose host-driven acquisition (`ContextualScanner` takes an explicit cursor and a per-request rule
+participation set, and its proposals carry scanner, plan and cursor identity), and with the delimiter count held in host
+state the long-bracket cases below **parse through the real ELR(1) parser with exact global spans**. What the pinned API
+still does not express is recorded there with its measurements — contexts are admitted only at plan construction, so a
+*streaming* consumer cannot widen its level family; skip rules join every context and cannot be excluded, which is also
+why long comments stay a gap here rather than becoming a consumer feature; and `Eof` after a speculative skip carries no
+position, so `TokenSource::eof_location`'s post-whitespace position is not obtainable. Those are contract requirements
+for the core lexical owner, reported with their discriminating experiments. They are not papered over with a Lua-specific
+hook, a lexer mode, or a bounded regex.
 
 ## Corpus
 

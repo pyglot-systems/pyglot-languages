@@ -28,6 +28,7 @@ Exit status: 0 when every check passes, 1 otherwise.
 
 from __future__ import annotations
 
+import fnmatch
 import json
 import re
 import sys
@@ -71,7 +72,7 @@ REQUIRED_README_SECTIONS = [
     "Status",
 ]
 ALLOWED_TOP_LEVEL = {".git", ".jj", ".gitignore", "AGENTS.md", "README.md", "LICENSE-MIT",
-                     "LICENSE-APACHE", "NOTICE", "docs", "languages", "scripts", "tools"}
+                     "LICENSE-APACHE", "NOTICE", "consumers", "docs", "languages", "scripts", "tools"}
 # SPDX id -> the license-text file name this repository uses for it.
 LICENSE_FILES = {"MIT": "LICENSE-MIT", "Apache-2.0": "LICENSE-APACHE"}
 CASE_FIELDS = {"name", "input", "accepted", "failure_kind", "span"}
@@ -477,10 +478,55 @@ def validate_pin_and_discoverability(language_dirs: list[Path]) -> None:
               f"README.md: mentions {language_dir.name} so the description is discoverable from the root")
 
 
+def validate_consumers() -> None:
+    """Consumer crates stay demonstrations pinned to the same core revision as the evidence.
+
+    A consumer is a host-side acquisition driver (see consumers/*/README.md), so its
+    dependency declaration must resolve to the same core revision the collection's
+    recognition evidence was produced against. `tools/pyglot-pin.json` remains the only
+    place a revision is written down: this check compares against it, it does not restate
+    it, and a tracked Cargo.lock would be a second declaration and is rejected.
+    """
+    consumers = ROOT / "consumers"
+    if not consumers.is_dir():
+        return
+    pin = ROOT / "tools" / "pyglot-pin.json"
+    core_revision = ""
+    if pin.is_file():
+        try:
+            core_revision = json.loads(pin.read_text(encoding="utf-8")).get("core", {}).get("revision", "")
+        except (OSError, json.JSONDecodeError):
+            pass
+    root_readme = (ROOT / "README.md").read_text(encoding="utf-8") if (ROOT / "README.md").is_file() else ""
+    for consumer in sorted(path for path in consumers.iterdir() if path.is_dir()):
+        name = consumer.name
+        for required in ("Cargo.toml", "README.md"):
+            check((consumer / required).is_file(), f"consumers/{name}: {required} present")
+        check(any((consumer / "tests").glob("*.rs")) or (consumer / "src" / "lib.rs").is_file(),
+              f"consumers/{name}: carries executable evidence (tests/) rather than prose only")
+        manifest = consumer / "Cargo.toml"
+        if manifest.is_file():
+            text = manifest.read_text(encoding="utf-8")
+            declared = re.findall(r'pyglot\s*=\s*\{[^}]*?rev\s*=\s*"([0-9a-f]{7,40})"', text, re.DOTALL)
+            check(len(declared) == 1, f"consumers/{name}: declares exactly one pyglot git rev (found {len(declared)})")
+            check(bool(declared) and bool(core_revision) and declared[0] == core_revision,
+                  f"consumers/{name}: pyglot rev matches tools/pyglot-pin.json core.revision")
+        # A build regenerates Cargo.lock locally; what must never happen is it being part
+        # of the collection, which would be a second dependency declaration beside the pin.
+        lock = consumer / "Cargo.lock"
+        if lock.exists():
+            patterns = [line.strip() for line in (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+                        if line.strip() and not line.startswith("#")]
+            check(any(fnmatch.fnmatch(f"consumers/{name}/Cargo.lock", pattern) for pattern in patterns),
+                  f"consumers/{name}: generated Cargo.lock is ignored rather than tracked")
+        check(name in root_readme, f"README.md: mentions consumers/{name} so the demonstration is discoverable")
+
+
 def main() -> int:
     if not LANGUAGES_DIR.is_dir():
         print(f"FAIL  languages/: directory missing under {ROOT}")
         return 1
+    validate_consumers()
     language_dirs = sorted(path for path in LANGUAGES_DIR.iterdir() if path.is_dir())
     if not check(len(language_dirs) > 0, f"languages/: at least one language directory (found {len(language_dirs)})"):
         return 1
