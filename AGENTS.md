@@ -17,23 +17,26 @@ added constructs; placeholder grammars without corpora are rejected in review.
 ## Correctness evidence
 
 Recognition correctness is compared against at least one independent oracle where practical (reference parsers,
-existing tooling, published conformance suites) rather than against the description itself. Compatibility
-verification against the pinned Pyglot revision is the command set under *Checks*, run locally against the revision
-declared in `tools/pyglot-pin.json`. **No continuous-integration configuration exists in this repository**, so nothing
-runs these checks automatically: whoever changes a description runs them, and a change is unverified until it has. The
-pinned revision lives in the canonical dependency declaration only and is not duplicated into prose.
+existing tooling, published conformance suites) rather than against the description itself. Compatibility verification
+uses the revision declared in `tools/pyglot-pin.json`. GitHub Actions runs static validation, every corpus and declared-gap
+manifest, the JSON and Lua oracle differentials, C# syntax-channel comparisons, and the standalone Lua consumer tests.
+CI success is not a claim of full language completeness: oracle limitations and profile coverage gaps remain part of
+each description. The pinned revision lives in the canonical dependency declaration only and is not duplicated into prose.
 
 ## Checks
 
-All verification in this repository is local. Static validation of the whole collection, then recognition evidence
-from the pinned runner (build `pyglot-lab` from the pinned revision and put it on `PATH`):
+GitHub Actions runs the complete supported set below on pushes and pull requests. Locally, build `pyglot-lab` from the
+revision in `tools/pyglot-pin.json`, put it on `PATH`, and run:
 
 ```sh
 python3 scripts/validate_collection.py
-pyglot-lab corpus languages/<language>/corpus.json
-pyglot-lab corpus languages/<language>/coverage-gaps.json   # descriptions that declare unsupported constructs
+for manifest in languages/*/corpus.json languages/*/coverage-gaps.json; do
+  test ! -f "$manifest" || pyglot-lab corpus "$manifest"
+done
 python3 scripts/check_json_oracle.py
 python3 scripts/check_lua_oracle.py
+python3 scripts/check_csharp_oracle.py --build-dir "${TMPDIR:-/tmp}/pyglot-csharp-oracle"
+cargo test --manifest-path consumers/lua-long-bracket/Cargo.toml
 ```
 
 What each command covers:
@@ -46,28 +49,18 @@ What each command covers:
 - `pyglot-lab corpus languages/<language>/coverage-gaps.json` — the declared-gap claim: each fixture is valid in the
   language and must still be rejected here with its current category and span, so a gap cannot silently change shape,
   and one that closes turns the run red.
-- `check_json_oracle.py`, `check_lua_oracle.py` — the oracle differentials over the same fixtures, including the
-  standing assertion that the reference implementation still accepts every declared gap fixture.
+- `check_json_oracle.py`, `check_lua_oracle.py` — the strict differential assertions over existing fixtures, including
+  named divergences and the Lua requirement that the oracle accepts each declared gap.
+- `check_csharp_oracle.py` — checks each C# conformance and gap fixture against the driver's Roslyn `syntaxErrors`
+  channel. It excludes version-gated and compilation diagnostics, which are not syntax evidence.
+- Consumer crates are standalone packages, so each manifest is named explicitly; the CI test covers the existing Lua
+  consumer. Its tests are acquisition evidence for a declared coverage gap, not extra conformance cases (see
+  `docs/collection-policy.md`, "Consumers").
 
-Consumer crates are verified separately: they need a Rust toolchain rather than the pinned runner, and they are
-standalone packages — a repository made up of independent packages contributes nothing to a workspace-wide test run,
-so a root `cargo test` covers none of them and each manifest has to be named:
-
-```sh
-cargo test --manifest-path consumers/lua-long-bracket/Cargo.toml
-```
-
-Their tests are acquisition evidence for a declared coverage gap, not additional conformance cases: see
-`docs/collection-policy.md` ("Consumers") for what may and may not live under `consumers/`.
-
-Failing validation blocks integration. The differential rule the scripts enforce is strict on purpose: every host
-disagreement must be a named documented divergence, and a documented divergence that stops reproducing fails the
-run — divergences are asserted, never ignored.
-
-None of the commands above is automated, and that is a property of the repository rather than an oversight to work
-around: with no CI configuration present, verification happens when a person runs it. A green validator alone is not
-completion, because it never parses anything — the corpus run, the gap-manifest run and the differential are separate
-claims, and a description's README states which of them its current state satisfies.
+Failing validation blocks integration. The JSON and Lua differential rule is strict: every host disagreement must be a
+named documented divergence, and a documented divergence that stops reproducing fails the run. A green validator alone
+is not completion, because it never parses anything — corpus runs, gap-manifest runs, and oracle comparisons establish
+different claims. CI runs each separately and a description's README states which claims its current state satisfies.
 
 A description that declares part of its language out of scope puts those inputs in a second runner manifest
 (`coverage-gaps.json`, fixtures under `fixtures/unsupported/`), never into the conformance corpus: "this profile

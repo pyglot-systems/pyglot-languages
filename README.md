@@ -57,16 +57,25 @@ outside this repository (the rungs and their promotion rules are in `docs/collec
 | [`languages/lua-5.4-expanded/`](languages/lua-5.4-expanded/README.md) | expanded Lua 5.4 syntax: all control flow, calls and the full suffix/call chain, tables, multiple assignment, local attributes, the complete operator set | 28 corpus cases, 17 valid + 11 invalid, plus 7 gap cases | long-bracket strings and comments, the interpreter line, a statement beginning with a parenthesized call prefix, vertical-tab and form-feed trivia, compile-time context checks | PUC-Rio `luac5.4 -p`, 1 named divergence; **constrained** oracle — it compiles, so it also reports context and semantic errors |
 | [`languages/csharp/`](languages/csharp/README.md) | C# 12 syntax over directive-free source: declarations with generics and nested types, the statement set, the full operator chain, literals with digit separators | 51 cases, 19 valid + 12 invalid (category and byte span pinned) plus 20 declared-coverage-gap cases | conditional-compilation directives, interpolation, raw strings, contextual keywords, `switch`, lambdas, attributes, array creation, generic `is`/`as`, and two declared `>>`-adjacency over-acceptances | Microsoft.CodeAnalysis.CSharp 4.12.0 at `LanguageVersion.CSharp12` with a `Preview` control pass, 2 named divergences; **syntax-channel** oracle — compilation-stage diagnostics are ignored by design |
 
-Verification is the same for every description, and every oracle asserts its divergences rather than tolerate them:
+GitHub Actions runs the validator and every `corpus.json` and `coverage-gaps.json` manifest with the runner revision
+from `tools/pyglot-pin.json`, then runs the independent JSON, Lua and C# checks and the Lua consumer tests. The local
+commands below make each claim separately visible; every supported host differential asserts documented divergences
+rather than silently tolerating them:
 
 ```sh
 python3 scripts/validate_collection.py
-pyglot-lab corpus languages/json/corpus.json
-pyglot-lab corpus languages/lua-5.4-expanded/corpus.json
-pyglot-lab corpus languages/lua-5.4-expanded/coverage-gaps.json
+for manifest in languages/*/corpus.json languages/*/coverage-gaps.json; do
+  test ! -f "$manifest" || pyglot-lab corpus "$manifest"
+done
 python3 scripts/check_json_oracle.py
 python3 scripts/check_lua_oracle.py
+python3 scripts/check_csharp_oracle.py --build-dir "${TMPDIR:-/tmp}/pyglot-csharp-oracle"
+cargo test --manifest-path consumers/lua-long-bracket/Cargo.toml
 ```
+
+The C# check compares manifests only with Roslyn's syntax channel; it excludes language-version and compilation
+diagnostics. Build and restore output goes to the supplied external directory so validation does not add generated files
+to the checkout.
 
 `coverage-gaps.json` is not a failure list. Its cases are valid Lua that this profile rejects, kept apart from the
 conformance corpus because "this profile rejects it" and "this input is invalid Lua" are different claims; the oracle

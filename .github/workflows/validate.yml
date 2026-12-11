@@ -1,0 +1,92 @@
+name: Validate language collection
+
+"on":
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  collection:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read canonical Pyglot runner pin
+        id: runner-pin
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          import re
+          from pathlib import Path
+          from urllib.parse import urlparse
+
+          pin = json.loads(Path("tools/pyglot-pin.json").read_text(encoding="utf-8"))
+          runner = pin.get("runner")
+          if not isinstance(runner, dict):
+              raise SystemExit("tools/pyglot-pin.json: runner must be an object")
+          repository = runner.get("repository")
+          revision = runner.get("revision")
+          if not isinstance(repository, str):
+              raise SystemExit("tools/pyglot-pin.json: runner.repository must be a URL string")
+          parsed = urlparse(repository)
+          path = parsed.path.strip("/")
+          if path.endswith(".git"):
+              path = path[:-4]
+          parts = path.split("/")
+          slug_ok = len(parts) == 2 and all(re.fullmatch(r"[A-Za-z0-9_.-]+", part) for part in parts)
+          if parsed.scheme != "https" or parsed.netloc != "github.com" or not slug_ok:
+              raise SystemExit("tools/pyglot-pin.json: runner.repository must identify a GitHub owner/repository")
+          if not isinstance(revision, str) or re.fullmatch(r"[0-9a-f]{40}", revision) is None:
+              raise SystemExit("tools/pyglot-pin.json: runner.revision must be a full lowercase commit id")
+          print(f"repository={'/'.join(parts)}")
+          print(f"revision={revision}")
+          PY
+
+      - name: Check out pinned pyglot-lab source
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.runner-pin.outputs.repository }}
+          ref: ${{ steps.runner-pin.outputs.revision }}
+          path: tools/runner-source
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build pinned corpus runner
+        run: cargo build --locked -p pyglot-lab --manifest-path tools/runner-source/Cargo.toml --target-dir "$RUNNER_TEMP/pyglot-runner-target"
+
+      - name: Install independent JSON and Lua oracles
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes jq lua5.4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Run every conformance and declared-gap manifest
+        env:
+          PYGLOT_LAB: ${{ runner.temp }}/pyglot-runner-target/debug/pyglot-lab
+        run: |
+          set -euo pipefail
+          python3 scripts/validate_collection.py
+          for manifest in languages/*/corpus.json languages/*/coverage-gaps.json; do
+            if [[ -f "$manifest" ]]; then
+              "$PYGLOT_LAB" corpus "$manifest"
+            fi
+          done
+
+      - name: Compare JSON and Lua corpora with independent oracles
+        env:
+          PYGLOT_LAB: ${{ runner.temp }}/pyglot-runner-target/debug/pyglot-lab
+        run: |
+          python3 scripts/check_json_oracle.py
+          python3 scripts/check_lua_oracle.py
+
+      - name: Compare C# corpus and coverage gaps with Roslyn
+        run: python3 scripts/check_csharp_oracle.py --build-dir "$RUNNER_TEMP/csharp-oracle"
+
+      - name: Test the standalone Lua consumer
+        run: cargo test --manifest-path consumers/lua-long-bracket/Cargo.toml --target-dir "$RUNNER_TEMP/lua-consumer-target"

@@ -72,7 +72,7 @@ REQUIRED_README_SECTIONS = [
     "Status",
 ]
 ALLOWED_TOP_LEVEL = {".git", ".jj", ".gitignore", "AGENTS.md", "README.md", "LICENSE-MIT",
-                     "LICENSE-APACHE", "NOTICE", "consumers", "docs", "languages", "scripts", "tools"}
+                     "LICENSE-APACHE", "NOTICE", ".github", "consumers", "docs", "languages", "scripts", "tools"}
 # SPDX id -> the license-text file name this repository uses for it.
 LICENSE_FILES = {"MIT": "LICENSE-MIT", "Apache-2.0": "LICENSE-APACHE"}
 CASE_FIELDS = {"name", "input", "accepted", "failure_kind", "span"}
