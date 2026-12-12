@@ -53,6 +53,77 @@ belong here.
 `lexer-source.raw-regex`) so a consumer can tell "this profile cannot express it" from "this profile did not try", and
 the validator cross-checks the declaration against the raw regexes actually present in the lexer.
 
+`capability_evidence` is optional and records *measured* facts about a description against the shared capability
+vocabulary. Each entry names a vocabulary capability `id`, the `construct` the fact is about, a `status` from the cell
+vocabulary below, the `evidence` that resolves it, and the `scope` (version/profile) it was measured against; a
+`note` carries the reasoning. Evidence is either `<manifest>#<case>` — an exact case id in the description's
+`corpus.json`, `coverage-gaps.json` or `resource-policy.json`, which the validator confirms exists — or a bare
+relative path inside the description directory (`README.md`, `language.json`). No evidence means the cell is unknown,
+not implemented, and a `not-applicable` cell must state its reason. The vocabulary (`docs/capability-vocabulary.json`)
+is the single authority for capability ids and for stating each capability as an observable requirement rather than a
+demanded implementation. It deliberately keeps `lexer-source.raw-regex` out of the matrix: that declaration stays
+solely in `required_capabilities`, where the validator cross-checks it against the lexer, so the matrix never becomes
+a second metadata authority for it.
+
+## Capability matrix
+
+`docs/capability-matrix.md` is a generated language-vs-capability matrix. It is a *view* over two evidence sources —
+the capability vocabulary and each description's `capability_evidence` — rendered by
+`scripts/generate_capability_matrix.py`. `scripts/validate_collection.py` re-renders it and fails if the committed
+file differs, so the matrix cannot drift silently from its evidence. It records what is **measured** for the profiles
+that exist in the collection today; it is not a claim of full language support, and a profile absent from it is not
+asserted to lack the capability. Generated artifacts are normally never tracked; this matrix is a deliberate, narrow
+exception: it is rendered deterministically from its two evidence sources, `scripts/validate_collection.py` fails on
+any difference from a fresh render, and it is a human-reviewed view of recorded evidence rather than a build output,
+so tracking it keeps the matrix auditable without letting it drift silently.
+
+A cell carries the facts recorded for one (capability, profile) pair, and a pair may carry several (for example a
+generated-path gap plus a separate host-acquisition demonstration). The cell statuses keep these distinctions rather
+than flattening them to a check mark:
+
+* **implemented** — the current profile implements and exercises the capability; the evidence is a resolvable case.
+* **observed-gap** — the profile rejects valid source input (under-acceptance) and a pinned witness exists: a gap case
+  with a pinned failure category and byte span, which the oracle differential requires the reference to keep accepting.
+* **declared-limitation** — a documented divergence that is neither under-acceptance nor clean support, such as C#'s
+  `>>`-adjacency over-acceptance (the description accepts `x > > 2` that the reference rejects) or a structural
+  non-equivalence. This preserves the direction the collection already separates: `coverage_gaps` are inputs the
+  profile *rejects*, documented divergences are inputs it *accepts or reads differently than the reference*.
+* **unmeasured-omission** — declared out of scope but carries no witness fixture.
+* **not-applicable** — the capability does not apply to this language/profile, with a reason recorded (a recognition-only
+  profile, for instance, has no semantic validation to measure).
+* **unknown (`—`)** — no `capability_evidence` entry is recorded: not assessed, or not selected as a discriminator for
+  this profile. Unknown is the absence of an entry, never a status an entry carries.
+
+The vocabulary's categories keep the claims that must not be conflated separate: lexical notation, stateful
+acquisition, virtual-token acquisition, parser-selected lexical goals, grammar conflict,
+preprocessing, semantic validation, resource policy and source fidelity are different claims. A grammar conflict is
+never reported as a scanner insufficiency, nor a scanner insufficiency as a construction-budget refusal.
+
+**Scoping.** Every measured claim is scoped by the version/profile named in its evidence entry and by the runner/core
+revision in `tools/pyglot-pin.json` (the canonical declaration; revisions are not restated in the matrix). A declared
+omission is not an architectural blocker: it states what a profile does not cover, not that the language cannot be
+covered. Capabilities are named as observable requirements ("long-bracket delimiters need remembered state"), never as
+demanded implementations ("use a lexer VM"). Stable capability ids exist only for recurring concepts; a one-off
+observation stays in the description that found it.
+
+**Planned profiles.** A profile that is not yet in the collection has no manifest and no evidence, so it does not
+appear in the matrix; its capability requirements are *planning*, recorded here separately from measured evidence, and
+the order of work is owned by the roadmap. The near-term planning set and the capability each exercises as its
+discriminator:
+
+| Planned profile | Discriminating capability (planning, not evidence) |
+|---|---|
+| Typst | `acquisition.nested-mode` and `acquisition.virtual-tokens`: markup ↔ code ↔ math transitions where an embedded expression ends implicitly and the closer restores the enclosing context, plus line-sensitive syntax and raw text |
+| Go | `acquisition.virtual-tokens`: automatic semicolon insertion — a virtual-token policy distinct from Python's layout but sharing its contract |
+| Python | `acquisition.virtual-tokens` (INDENT/DEDENT layout) and `acquisition.nested-mode` (interpolated strings with nested restoration; escape decoding changes byte coordinates) |
+| Rust | `acquisition.delimiter-parameter`: raw-string hashes are remembered state, bounded below 256 so a finite-state expansion is theoretically possible; plus parser-selected lexical goals in macros |
+| JavaScript | `lexical-goal.parser-split` and `acquisition.nested-mode`: parser-selected lexical goals (division versus regular-expression literal, template literals, tagged-template holes as parameters) |
+| TOML | a low-complexity parallel consumer for the acquisition interface alongside the existing descriptions |
+
+Further languages (SQL as one pinned dialect with a syntax-only oracle; Markdown, XML, YAML, Bash, C and HTML staged
+with explicit profile boundaries) are planned but not yet scheduled; new infrastructure is never a prerequisite for
+them. Closing the observed gaps already recorded for JSON, Lua and C# is preferred over replacing those descriptions.
+
 ## Consumption and overrides
 
 External consumption is reproducible by path: vendor or checkout, then point tools at
@@ -90,6 +161,68 @@ A consumer is a **demonstration with tests**, and the boundary is the point of i
 
 Verification runs separately from the runner evidence because it needs a Rust toolchain instead of the pinned binary:
 `cargo test --manifest-path consumers/lua-long-bracket/Cargo.toml` from the repository root (see `AGENTS.md`).
+
+## Acquisition design implications
+
+What the descriptions in this collection — and the consumers that demonstrate their boundaries — require of a
+host-side acquisition layer. These are language-side requirements stated as observable contracts, not an acquisition
+implementation model: they say what must be expressible, not how a host should build it. A description that declares a
+construct out of scope is stating what the recognition layer cannot carry on its own, not claiming the language cannot
+be acquired.
+
+Acquisition is four operations, and a design that conflates them will not express these languages:
+
+1. **Choose finite lexical participation or goal.** The host decides, for a source position, which finite set of
+   lexical rules or which lexical goal is active — whether a `/` begins a regular-expression literal or is division, or
+   whether a `#` opens code inside Typst markup.
+2. **Acquire a lexeme using state.** The host consumes the next lexeme while carrying remembered state — a delimiter
+   count, a nesting depth, a mode — which is what long brackets, raw strings, interpolated strings and nested comments
+   need.
+3. **Emit a virtual token at a source anchor without moving the byte cursor.** Some languages require tokens with no
+   source bytes of their own: Python's INDENT/DEDENT, Go's automatic semicolons, Typst's implicit end of an embedded
+   expression. A virtual token is anchored at a position, not consumed from it.
+4. **Make a parser-dependent choice and commit transactionally.** Whether a construct is recognised can depend on
+   parser state; the choice and any state it commits (mode, delimiter count, token queue) must be transactional, so a
+   rejected or backtracked attempt leaves no trace.
+
+The contracts that follow from these operations:
+
+* A contextual scanner that handles explicit participation is necessary but **not proof of parser integration**: the
+  parser-selected goal (operations 1 and 4) is a separate claim from a scanner that recognises a context.
+* A generic acquisition interface must preserve **source spans**, distinguish **typed EOF from failure**, and expose
+  **exact snapshot state**, so a consumer can save, restore and reason about acquisition without language-specific hooks.
+* A **speculative peek or probe must not commit** mode, delimiter count, token queue or observer effects; probing ahead
+  is how a parser looks without changing what has been accepted.
+* A **commit advances bytes or consumes one pending virtual event**, under a finite progress policy, so acquisition
+  cannot stall or loop on a zero-width event.
+* **Zero-width virtual tokens must not be expressed as nullable lexical regexes**: an optional regex that matches the
+  empty string is not the same as a token anchored at a position, and conflating them breaks span and progress
+  reasoning.
+* **Caching and reuse are valid only when the relevant state is equal** — including lexical mode/goal and any pending
+  virtual events. A byte offset alone is not state identity: the same offset under a different mode or pending event
+  acquires a different lexeme.
+* Prefer **concrete shared consumers** — the Lua long-bracket consumer today, Go, Python and Typst acquisition as they
+  land — over a **universal lexer VM**: a demonstrated boundary is better evidence than a speculative general
+  mechanism, and new infrastructure is never a prerequisite for a description.
+
+**Prove counterexamples before claiming impossibility.** Negative knowledge here is easy to overstate, so each claim is
+stated as measured or bounded rather than assumed:
+
+* Rust raw-string hashes are bounded below 256, so a finite-state expansion of raw-string acquisition is *theoretically
+  possible*; "unbounded" is not a valid reason to rule it out.
+* Lua long-bracket opener counts are unbounded in the language model (any run of `=` opens a level), so no fixed finite
+  expansion covers all of them; that is a real language property, not a tooling limit.
+* A remembered **quote count is not a nested-comment depth**: C# raw strings remember a quote count and Lua comments
+  remember an equals count, and neither is a counter of nested open/close pairs. Conflating them predicts the wrong
+  closer.
+* Python's INDENT/DEDENT and Go's semicolon insertion are **different policies sharing one virtual-token contract**:
+  both emit position-anchored tokens with no source bytes, but the rules that place them differ, so a contract that fits
+  one does not automatically fit the other.
+* C's typedef-name classification and C#'s contextual keywords are **not ordinary keyword dominance**: in neither case
+  does a word become reserved everywhere it appears; the decision is contextual, which is exactly what a scanner's fixed
+  precedence cannot express.
+* HTML's tree construction is **not CFG acceptance**: a document can be well-formed as a tree while no context-free
+  grammar accepts the same bytes, so an HTML profile must state its boundary as tree construction, not claim a CFG.
 
 ## Migration record
 

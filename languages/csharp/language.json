@@ -17,6 +17,72 @@
   "required_capabilities": [
     "lexer-source.raw-regex"
   ],
+  "capability_evidence": [
+    {
+      "id": "preprocessing.inactive-regions",
+      "construct": "conditional-compilation directives and the regions they control (#if, #elif, #else, #endif, #region, #line, #pragma)",
+      "status": "observed-gap",
+      "evidence": ["coverage-gaps.json#inactive-directive-region"],
+      "scope": "C# 12.0, directive-free-syntax profile",
+      "note": "The pinned scanner's lexical input is the whole source and has no notion of an inactive region, so #if-false content is scanned as code and the hash character itself is a lexical_failure (the gap case pins it). The intended boundary is stated as a requirement, not worked around in this lexer: original source -> directive-aware token acquisition -> active significant tokens -> generated parser, with directive spans and inactive regions preserved for the consumer that needs them. Preprocessing is kept separate from ordinary syntax."
+    },
+    {
+      "id": "acquisition.nested-mode",
+      "construct": "interpolated strings (a dollar-prefixed string literal) whose holes need bracket-depth-aware scanning inside the literal",
+      "status": "observed-gap",
+      "evidence": ["coverage-gaps.json#interpolated-string"],
+      "scope": "C# 12.0, directive-free-syntax profile",
+      "note": "There is no dollar-starting rule, so the dollar sign is a lexical_failure at its own byte offset (the gap case pins it). Recognizing the holes needs acquisition with nested-mode restoration — tracking bracket depth inside a literal and returning to the correct enclosing mode — which is acquisition, not notation."
+    },
+    {
+      "id": "acquisition.delimiter-parameter",
+      "construct": "raw string literals (three-quote openers) whose closing delimiter must repeat the opener's quote count",
+      "status": "observed-gap",
+      "evidence": ["coverage-gaps.json#raw-string"],
+      "scope": "C# 12.0, directive-free-syntax profile",
+      "note": "The closing delimiter must repeat the opener's equals-free quote count, which is remembered state; the raw-string gap case pins the lexical_failure. This is the same remembered-delimiter-parameter requirement as Lua long brackets, except the remembered value is a quote count. Remembered delimiters are not the same thing as nested-comment depth."
+    },
+    {
+      "id": "lexical-goal.contextual-selection",
+      "construct": "contextual keywords as parser-selected lexical goals (an identifier in most positions, a keyword in one); represented here as all-identifiers, not as authored contextual-keyword rules",
+      "status": "declared-limitation",
+      "evidence": ["README.md", "corpus.json#fields-and-contextual-words"],
+      "scope": "C# 12.0, directive-free-syntax profile",
+      "note": "Measured with the pinned runner: the contextual words tested (get, set, value, add, remove, var, async, await, yield, partial, where, when, nameof, file, record) all scan as identifiers and are accepted in member position, and the accessor form `int Value { get { return get; } }` is accepted, so `int get;` is legal here today. This description therefore does not reject valid input; it represents contextual keywords as all-identifiers and cannot author them as real contextual-keyword rules, because authored contextual admission driven by the generated parser is a contract the core does not yet provide (README item A). Parser-selected contextual goals are thus not demonstrated here — a documented structural limitation, not an under-acceptance gap."
+    },
+    {
+      "id": "lexical-goal.parser-split",
+      "construct": "shift-versus-relational adjacency: the scanner decides >> adjacency, so the grammar composes >> rather than scanning it",
+      "status": "declared-limitation",
+      "evidence": ["README.md", "corpus.json#shift-as-two-relations"],
+      "scope": "C# 12.0, directive-free-syntax profile",
+      "note": "True parser-directed splitting — the parser asking the scanner about adjacency, with sub-token spans derived from the original — is a contract requirement for the lexical owner (README item B), not something this description achieves at the pinned revision. Consequence: this description over-accepts `x > > 2` and `x > /* c */ > 2`, which the reference parser rejects (CS1525) because a relational operator may not be split; that is a declared divergence in independent_comparison, not fixable inside this description. The correct side is pinned: the grammar composes >> so `x >> 2` is one shift, and the corpus pins the rejection of `a > >= 2`. This is a scanner-insufficiency-driven limitation, distinct from both an under-acceptance coverage gap and a grammar conflict."
+    },
+    {
+      "id": "grammar.lookahead-factoring",
+      "construct": "generic is/as operands, generic method invocation, and generic-application or qualified-name local declaration types",
+      "status": "observed-gap",
+      "evidence": ["coverage-gaps.json#generic-type-test", "coverage-gaps.json#generic-method-invocation"],
+      "scope": "C# 12.0, directive-free-syntax profile",
+      "note": "Not decidable at LR(1) look-ahead: a generic type-test operand is indistinguishable from a relational continuation (measured, 2 conflicts on LESS), generic method invocation conflicts with the relational reading, and a generic or qualified local declaration type conflicts (2 each) while the same shapes are accepted as field, property and parameter types — a strictness gap with a valid-C# fixture each. These are grammar-level conflicts recorded with conflict witnesses, not scanner insufficiencies and not construction-budget refusals. Non-generic operands (x is string) are covered."
+    },
+    {
+      "id": "recognition.lossless-source",
+      "construct": "exact UTF-8 byte spans; invalid cases pin the failure category and span so a scanner or parser change that moves a diagnostic is visible",
+      "status": "implemented",
+      "evidence": ["corpus.json"],
+      "scope": "C# 12.0, directive-free-syntax profile",
+      "note": "The reference oracle reports diagnostics but not byte spans; span assertions are Pyglot-side evidence produced by the pinned runner and reviewed against the fixture bytes."
+    },
+    {
+      "id": "validation.semantic",
+      "construct": "semantic analysis of any kind: binding, evaluation, overload resolution, name meaning",
+      "status": "not-applicable",
+      "evidence": ["README.md"],
+      "scope": "C# 12.0, directive-free-syntax profile",
+      "note": "Recognition-only profile: a program may name undeclared types, use break outside a loop or assign to a constant and this description accepts it. Invalid corpus fixtures are inputs the reference parser rejects for lexical or syntactic reasons, never semantic ones, so this cell is a scope boundary rather than a gap."
+    }
+  ],
   "covered_constructs": [
     "compilation unit: using directives (plain, `name=` alias and `static`) followed by namespace members; a namespace body holds further namespaces and type declarations",
     "type declarations: `class`, `struct`, `interface`, `enum` with an optional base list, an optional type-parameter list, and a member braced body; a type declaration is legal both at namespace level and nested inside a class or struct",
@@ -37,7 +103,7 @@
     "conditional-compilation directives and the regions they control (`#if`, `#elif`, `#else`, `#endif`, `#region`, `#line`, `#pragma`, \u2026). The lexical input of the pinned scanner is the whole source and has no notion of an inactive region, so `#if false` content is scanned as code and the `#` character itself is a lexical failure. `fixtures/unsupported/inactive-directive-region.cs` pins the failure. Intended boundary, stated as a requirement rather than worked around in this lexer: `original source -> directive-aware token acquisition -> active significant tokens -> generated parser`, with directive spans and inactive regions preserved for the consumer that needs them.",
     "interpolated strings `$\"\u2026\"`, `$@\"\u2026\"` and `@$\"\u2026\"`. There is no `$`-starting rule, so the `$` is a `lexical_failure` at its own byte offset (`fixtures/unsupported/interpolated-string.cs`). Recognizing the holes needs bracket-depth-aware scanning inside a literal, which is acquisition, not notation.",
     "raw string literals `\"\"\"\u2026\"\"\"` and `\"\"\"N\u2026\"\"\"`: the closing delimiter must repeat the opener's `=`-free quote count, which is remembered state (`fixtures/unsupported/raw-string.cs`, `lexical_failure`).",
-    "contextual keywords used as identifiers, which is legal C# everywhere: `get`, `set`, `value`, `add`, `remove`, `var`, `async`, `await`, `yield`, `partial`, `where`, `when`, `nameof`, `file`, `record` and 14 more. The pinned scanner admits every rule for every token, so `GET` beats `IDENTIFIER` wherever the word `get` appears and `int get;` does not scan. See README 'What this description needs from the core' item A: this is a contract requirement for the lexical owner, and the fixture `fixtures/valid/fields-and-contextual-words.cs` is deliberately limited to words the pinned arbitration permits.",
+    "contextual keywords as real parser-selected rules (an identifier in most positions, a keyword in one). This description accepts them as identifiers via an all-identifiers fallback — `fixtures/valid/fields-and-contextual-words.cs` pins `int get;` and the accessor form `int Value { get { return get; } }` — but cannot author them as real rules: the pinned scanner admits every rule for every token, so adding `GET` as a rule would make it beat `IDENTIFIER` and break `int get;`. Authored contextual admission driven by the generated parser is a contract requirement for the lexical owner (README 'What this description needs from the core' item A); until the core provides it, the contextual vocabulary stays all-identifiers rather than becoming real rules in the positions that made them contextual.",
     "generic `is`/`as` operands: `x is List<int>` is rejected (measured, 2 conflicts on `LESS`) because the type operand of a type test cannot be distinguished from a relational continuation at LR(1) look-ahead. Non-generic operands (`x is string`) are covered.",
     "a local declaration whose type is a generic application or a qualified name: `List<int> values = \u2026` and `Outer.Inner value = \u2026` are rejected (2 conflicts each) while the same shapes are accepted as field, property and parameter types. This is a *strictness* gap with a valid-C# fixture each (`fixtures/unsupported/local-array-typed-declaration.cs` is the array-suffix sibling).",
     "a cast to a named type: `(Derived) value` is rejected, because the parenthesized form collides with the parenthesized-expression primary; casts to predefined types (`(int) value`) are covered.",

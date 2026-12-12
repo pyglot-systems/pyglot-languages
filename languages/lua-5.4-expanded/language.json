@@ -17,6 +17,64 @@
   "required_capabilities": [
     "lexer-source.raw-regex"
   ],
+  "capability_evidence": [
+    {
+      "id": "lexer-source.scalar-escapes",
+      "construct": "inter-token whitespace must name U+000B and U+000C with named scalar escapes inside a native character class (the same missing notation as README gap G1 for STRING)",
+      "status": "observed-gap",
+      "evidence": ["coverage-gaps.json#vertical-tab-whitespace", "coverage-gaps.json#form-feed-whitespace"],
+      "scope": "Lua 5.4, expanded-syntax profile",
+      "note": "Lua 5.4.9 treats all six scalars as trivia (measured with lua5.4 and luac5.4 -p); the faithful WHITESPACE rule is a one-rule migration once scalar escapes land. Deliberately not a Unicode-whitespace question: U+00A0, U+0085, U+2028 and U+3000 are rejected by Lua 5.4.9 (measured), so a general whitespace class would widen the language in the wrong direction."
+    },
+    {
+      "id": "lexer-source.counted-repetition",
+      "construct": "counted repetition {n} and {n,m} (README gap G2), needed to write a one-to-three-digit decimal run natively",
+      "status": "unmeasured-omission",
+      "evidence": ["README.md"],
+      "scope": "Lua 5.4, expanded-syntax profile",
+      "note": "Declared as a notation gap in the README's G1-G3 table; unlike the VT/FF whitespace gap it has no witness fixture pinning a source rejection, so it is recorded as an unmeasured omission, not an observed gap."
+    },
+    {
+      "id": "acquisition.delimiter-parameter",
+      "construct": "long-bracket strings and long comments, whose closing delimiter must match the opener's equals-sign count (remembered state)",
+      "status": "observed-gap",
+      "evidence": ["coverage-gaps.json#long-bracket-string", "coverage-gaps.json#long-comment"],
+      "scope": "Lua 5.4, expanded-syntax profile",
+      "note": "Generated path rejects both (pinned gap cases): under longest-match arbitration [[one]] ... [[two]] collapses into one token and [=[a ]] b]=] truncates at the inner closer, while the authored line-comment skip rule wins over a long comment. Host-side stateful acquisition is demonstrated separately by consumers/lua-long-bracket (12 tests pass); that is boundary evidence about the acquisition interface, not a claim the generated scanner supports long brackets, and the consumer README records what the public API still cannot express. The remembered value is the equals count; an opener's quote count is not a nested-comment depth."
+    },
+    {
+      "id": "acquisition.position-participation",
+      "construct": "the leading interpreter line, valid only at byte 0 of a file",
+      "status": "observed-gap",
+      "evidence": ["coverage-gaps.json#interpreter-line"],
+      "scope": "Lua 5.4, expanded-syntax profile",
+      "note": "A globally-valid rule cannot express start-of-file participation; adding a hash-to-end-of-line skip rule is refused by the scanner validator itself with a conflict witness against the length operator, so the naive rule does not even build. This is position-dependent participation colliding with an existing operator, not merely a missing capability."
+    },
+    {
+      "id": "grammar.lookahead-factoring",
+      "construct": "a statement beginning with a parenthesized call prefix or a call-chain prefix",
+      "status": "observed-gap",
+      "evidence": ["coverage-gaps.json#parenthesized-call-statement", "coverage-gaps.json#call-chain-statement"],
+      "scope": "Lua 5.4, expanded-syntax profile",
+      "note": "Not decidable with LR(1) one-token lookahead; the profile keeps the call continuation the corpus depends on and declares this shape unsupported. This is a grammar-level conflict recorded with a witness, not a scanner insufficiency and not a construction-budget refusal."
+    },
+    {
+      "id": "recognition.lossless-source",
+      "construct": "exact UTF-8 byte spans and authored rule identity for recognised tokens; invalid cases pin failure category and span",
+      "status": "implemented",
+      "evidence": ["corpus.json"],
+      "scope": "Lua 5.4, expanded-syntax profile",
+      "note": "No Lua oracle reports byte spans. The corpus schema carries no span on accepted cases, so only invalid cases pin a failure category and byte span; valid-input span preservation and authored rule identity are Pyglot-side evidence produced by the pinned runner and reviewed against the fixture bytes, not asserted per token."
+    },
+    {
+      "id": "validation.semantic",
+      "construct": "compile-time semantics: goto into a label scope, a const local without initializer, duplicate labels, break placement, attribute-meaning checks",
+      "status": "not-applicable",
+      "evidence": ["README.md"],
+      "scope": "Lua 5.4, expanded-syntax profile",
+      "note": "Recognition-only syntax profile: luac -p is a compiler oracle that reports these, but the profile claims neither acceptance nor rejection. The one case where that distinction matters (attribute-unknown-name) is a named divergence in scripts/check_lua_oracle.py, not a silent exception."
+    }
+  ],
   "covered_constructs": [
     "chunk = block, block = statements with at most one trailing return (Lua 5.4 puts return last; a statement after it is rejected)",
     "blocks and all five control-flow forms: if/elseif/else/end, while/do/end, repeat/until, numeric for and generic for (with an explist), do/end",

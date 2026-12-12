@@ -17,6 +17,32 @@
   "required_capabilities": [
     "lexer-source.raw-regex"
   ],
+  "capability_evidence": [
+    {
+      "id": "policy.resource",
+      "construct": "host resource policy — a 16,384 UTF-8-byte bound and a 128-pattern nesting bound — enforced separately from recognition",
+      "status": "implemented",
+      "evidence": ["resource-policy.json#nesting-depth-129", "resource-policy.json#byte-limit-16385"],
+      "scope": "Pyglot structural query, raw-syntax profile",
+      "note": "The grammar carries no size or nesting limit and accepts all four boundary cases (depth 128/129, 16,384/16,385 bytes) in resource-policy.json; scripts/check_pyglot_query_oracle.py additionally asserts that the host rejects exactly the two oversized inputs, with its policy messages ('query exceeds 16 KiB limit', 'query nesting exceeds 128 nodes') as the rejection reason. No conformance fixture claims the grammar rejects oversized input: a host resource refusal is policy, never a grammar rejection, and a declared omission here does not establish an architectural blocker."
+    },
+    {
+      "id": "recognition.lossless-source",
+      "construct": "exact UTF-8 byte spans for every rejected token, pinned by the conformance corpus",
+      "status": "implemented",
+      "evidence": ["corpus.json"],
+      "scope": "Pyglot structural query, raw-syntax profile",
+      "note": "Spans are Pyglot-side evidence produced by the pinned runner; the preserved reference model decides acceptance and the raw pattern/capture/field tree, not spans."
+    },
+    {
+      "id": "validation.semantic",
+      "construct": "schema resolution, matching semantics, capture binding and query execution",
+      "status": "not-applicable",
+      "evidence": ["README.md"],
+      "scope": "Pyglot structural query, raw-syntax profile",
+      "note": "Recognition-only profile: these are core/host behaviour, neither described nor asserted here. A compiled query is only meaningful once prepared against a structural schema, which this description does not model, so this cell is a scope boundary rather than a gap."
+    }
+  ],
   "covered_constructs": [
     "exactly one root pattern; trailing input after the root pattern is not part of the language",
     "head names: any nonempty run of Unicode scalars excluding whitespace, parentheses and '@' — no global colon splitting and no conventional-identifier restriction; ':' and '#' are ordinary name characters",

@@ -81,6 +81,21 @@ CASE_FIELDS = {"name", "input", "accepted", "failure_kind", "span"}
 # inputs. See validate_coverage_gaps for the claim this separation preserves.
 GAP_DECLARATION_FIELDS = {"manifest", "fixture_directory", "note"}
 MANIFEST_PATH_FIELDS = [("entry", "grammar"), ("entry", "lexer"), ("corpus",), ("coverage",)]
+# Capability matrix: a generated view (docs/capability-matrix.md) over two evidence
+# sources — docs/capability-vocabulary.json (the capability requirements) and each
+# manifest's optional capability_evidence array (the measured facts). The validator
+# keeps both well-formed and the view from drifting; it does not restate the matrix.
+CAPABILITY_VOCABULARY = Path("docs") / "capability-vocabulary.json"
+CAPABILITY_MATRIX_DOC = Path("docs") / "capability-matrix.md"
+CAPABILITY_MATRIX_GENERATOR = "generate_capability_matrix.py"
+# Keep in sync with STATUS_SHORT in scripts/generate_capability_matrix.py. "unknown"
+# is intentionally absent: no evidence is the absence of an entry (the "—" cell).
+CAPABILITY_STATUSES = {"implemented", "observed-gap", "declared-limitation",
+                       "unmeasured-omission", "not-applicable"}
+CAPABILITY_EVIDENCE_FIELDS = {"id", "construct", "status", "evidence", "scope", "note"}
+REQUIRED_CAPABILITY_EVIDENCE_FIELDS = {"id", "construct", "status", "evidence", "scope"}
+# Sibling manifests whose case names a capability_evidence evidence reference may pin.
+CAPABILITY_EVIDENCE_MANIFESTS = {CORPUS, "coverage-gaps.json", "resource-policy.json"}
 # Internal coordination and host layout must never appear in a published description.
 FORBIDDEN_PUBLIC_TEXT = ["_agent-workspaces", "Downloads/", "/home/", "pyglot-language-inventory",
                          "campaign", "coordinator", "agent-workspace"]
@@ -522,6 +537,165 @@ def validate_consumers() -> None:
         check(name in root_readme, f"README.md: mentions consumers/{name} so the demonstration is discoverable")
 
 
+def load_capability_vocabulary() -> dict | None:
+    """Load and structurally check docs/capability-vocabulary.json.
+
+    The vocabulary is the single authority for capability ids, categories and the
+    requirement wording the matrix renders. A duplicate id or an unknown category
+    would make every cell that names it ambiguous, so both are checked here rather
+    than left to the generator (which would only SystemExit at render time).
+    """
+    path = ROOT / CAPABILITY_VOCABULARY
+    if not check(path.is_file(), f"{rel(path)}: capability vocabulary present"):
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        check(False, f"{rel(path)}: parses as JSON ({error})")
+        return None
+    if not check(isinstance(data, dict) and data.get("schema_version") == 1,
+                 f"{rel(path)}: schema_version is 1"):
+        return None
+    categories = data.get("categories")
+    if not check(isinstance(categories, dict) and len(categories) > 0,
+                 f"{rel(path)}: categories is a non-empty object"):
+        return None
+    capabilities = data.get("capabilities")
+    if not check(isinstance(capabilities, list) and len(capabilities) > 0,
+                 f"{rel(path)}: capabilities is a non-empty list"):
+        return None
+    ids: list[str] = []
+    for index, cap in enumerate(capabilities):
+        label = f"{rel(path)} capabilities[{index}]"
+        if not check(isinstance(cap, dict), f"{label}: is an object"):
+            continue
+        check({"id", "category", "requirement"} <= set(cap), f"{label}: id, category, requirement present")
+        cap_id = cap.get("id")
+        check(isinstance(cap_id, str) and cap_id.strip() != "", f"{label}: id is a non-empty string")
+        check(isinstance(cap.get("category"), str) and cap.get("category") in categories,
+              f"{label}: category {cap.get('category')!r} is declared")
+        check(isinstance(cap.get("requirement"), str) and cap["requirement"].strip() != "",
+              f"{label}: requirement states an observable requirement, not an implementation demand")
+        if isinstance(cap_id, str):
+            ids.append(cap_id)
+    check(len(ids) == len(set(ids)), f"{rel(path)}: capability ids are unique")
+    return data
+
+
+def check_capability_evidence_ref(language_dir: Path, ref: object, where: str) -> None:
+    """Resolve one capability_evidence evidence reference.
+
+    Two forms. ``<manifest>#<case>`` pins an exact case id in a sibling corpus,
+    coverage-gap or resource-policy manifest — the case must exist there. A bare
+    relative path (README.md, language.json) names evidence that is prose or a
+    whole manifest. Both must resolve inside the description directory: an evidence
+    reference that points at nothing is a dangling claim, and one that escapes the
+    directory would couple the matrix to host layout.
+    """
+    if not check(isinstance(ref, str) and ref.strip() != "", f"{where}: is a non-empty string"):
+        return
+    if "#" in ref:
+        name, _, case = ref.partition("#")
+        if not check(name in CAPABILITY_EVIDENCE_MANIFESTS,
+                     f"{where}: manifest {name!r} is one of {sorted(CAPABILITY_EVIDENCE_MANIFESTS)}"):
+            return
+        target = language_dir / name
+        if not check(target.is_file(), f"{where}: {name} exists"):
+            return
+        try:
+            data = json.loads(target.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as error:
+            check(False, f"{where}: {name} parses as JSON ({error})")
+            return
+        case_names = {c.get("name") for c in data.get("cases", []) if isinstance(c, dict)}
+        check(case in case_names, f"{where}: case {case!r} exists in {name}")
+    else:
+        target = language_dir / ref
+        check(target.exists(), f"{where}: path {ref!r} resolves inside the description directory")
+        check(inside(language_dir, target), f"{where}: {ref!r} does not escape the description directory")
+
+
+def validate_capability_evidence(language_dir: Path, manifest: dict, vocab_ids: set[str]) -> None:
+    """Check one manifest's optional capability_evidence array.
+
+    Absent is valid (every cell for that profile then renders "—"); present must be
+    a list of well-formed entries whose capability id exists in the vocabulary, whose
+    status is in the shared status set, whose scope names the version/profile it was
+    measured against, and whose evidence references resolve. A not-applicable cell
+    must carry a reason, per the collection policy.
+    """
+    where = f"{rel(language_dir / MANIFEST)} capability_evidence"
+    evidence = manifest.get("capability_evidence")
+    if evidence is None:
+        return
+    if not check(isinstance(evidence, list), f"{where}: is a list"):
+        return
+    for index, entry in enumerate(evidence):
+        label = f"{where}[{index}]"
+        if not check(isinstance(entry, dict), f"{label}: is an object"):
+            continue
+        unknown = set(entry) - CAPABILITY_EVIDENCE_FIELDS
+        check(not unknown, f"{label}: no unknown fields (found {sorted(unknown)})")
+        missing = REQUIRED_CAPABILITY_EVIDENCE_FIELDS - set(entry)
+        check(not missing, f"{label}: required fields present (missing {sorted(missing)})")
+        cap_id = entry.get("id")
+        check(isinstance(cap_id, str) and cap_id in vocab_ids,
+              f"{label}: id {cap_id!r} is a vocabulary capability")
+        check(isinstance(entry.get("construct"), str) and entry["construct"].strip() != "",
+              f"{label}: construct names the construct the fact is about")
+        status = entry.get("status")
+        check(isinstance(status, str) and status in CAPABILITY_STATUSES,
+              f"{label}: status {status!r} is one of {sorted(CAPABILITY_STATUSES)}")
+        check(isinstance(entry.get("scope"), str) and entry["scope"].strip() != "",
+              f"{label}: scope names the version/profile the fact is measured against")
+        if status == "not-applicable":
+            check(str(entry.get("note", "")).strip() != "",
+                  f"{label}: not-applicable records a reason in note")
+        refs = entry.get("evidence")
+        if not check(isinstance(refs, list) and len(refs) > 0, f"{label}: evidence is a non-empty list"):
+            continue
+        for ref in refs:
+            check_capability_evidence_ref(language_dir, ref, f"{label} evidence {ref!r}")
+
+
+def validate_capability_matrix(parsed_manifests: list[tuple[Path, dict]]) -> None:
+    """Check the capability vocabulary, every capability_evidence array, and drift.
+
+    The matrix document is a generated view. This check re-renders it from the
+    current vocabulary and evidence and fails if the committed file differs, so the
+    matrix cannot drift silently from its evidence sources. It also confirms the
+    root README links the matrix so it stays discoverable.
+    """
+    vocab = load_capability_vocabulary()
+    vocab_ids = {cap["id"] for cap in vocab["capabilities"] if isinstance(cap.get("id"), str)} if vocab else set()
+    for language_dir, manifest in parsed_manifests:
+        validate_capability_evidence(language_dir, manifest, vocab_ids)
+
+    matrix_path = ROOT / CAPABILITY_MATRIX_DOC
+    if not check(matrix_path.is_file(), f"{rel(matrix_path)}: capability matrix present"):
+        return
+    generator_path = Path(__file__).resolve().parent / CAPABILITY_MATRIX_GENERATOR
+    if not check(generator_path.is_file(), f"scripts/{CAPABILITY_MATRIX_GENERATOR}: generator present"):
+        return
+    if str(generator_path.parent) not in sys.path:
+        sys.path.insert(0, str(generator_path.parent))
+    try:
+        import generate_capability_matrix as generator
+        capabilities, _categories = generator.load_vocabulary()
+        profiles = generator.load_profiles()
+        expected = generator.render(capabilities, profiles)
+    except (Exception, SystemExit) as error:
+        check(False, f"{rel(matrix_path)}: regenerates from the current vocabulary and evidence ({error})")
+        return
+    committed = matrix_path.read_text(encoding="utf-8")
+    check(committed == expected,
+          f"{rel(matrix_path)}: matches a fresh render of the vocabulary and capability_evidence "
+          "(regenerate with: python3 scripts/generate_capability_matrix.py --write)")
+    root_readme = (ROOT / "README.md").read_text(encoding="utf-8") if (ROOT / "README.md").is_file() else ""
+    check("capability-matrix" in root_readme,
+          "README.md: links docs/capability-matrix.md so the matrix is discoverable from the root")
+
+
 def main() -> int:
     if not LANGUAGES_DIR.is_dir():
         print(f"FAIL  languages/: directory missing under {ROOT}")
@@ -534,6 +708,7 @@ def main() -> int:
     identities: set[tuple[str, str, str, bool]] = set()
     ids: set[str] = set()
     licenses: set[str] = set()
+    parsed_manifests: list[tuple[Path, dict]] = []
     for language_dir in language_dirs:
         manifest = validate_manifest(language_dir)
         if manifest is None:
@@ -545,10 +720,12 @@ def main() -> int:
         identities.add(identity)
         ids.add(manifest["id"])
         licenses |= {part.strip() for part in re.split(r"\s+OR\s+", manifest["license"])}
+        parsed_manifests.append((language_dir, manifest))
         validate_corpus(language_dir, manifest)
         validate_coverage_gaps(language_dir, manifest)
         validate_readme(language_dir, manifest)
 
+    validate_capability_matrix(parsed_manifests)
     validate_layout_and_licenses(language_dirs, licenses)
     validate_pin_and_discoverability(language_dirs)
     scan_public_text(language_dirs)

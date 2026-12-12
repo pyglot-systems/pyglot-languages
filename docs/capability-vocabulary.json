@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "note": "Canonical vocabulary of capability IDs used by the language-vs-capability matrix (docs/capability-matrix.md) and by the capability_evidence arrays in languages/*/language.json. An ID is listed here only for a recurring concept the collection actually tracks; a one-language curiosity does not earn an ID. Each entry names an OBSERVABLE requirement a source language poses, not a demanded implementation: the requirement says what must be observable about recognition/acquisition, and any implementation that satisfies it is acceptable. NOTE: lexer-source.raw-regex is deliberately NOT a matrix capability. It stays solely in each manifest's required_capabilities, where validate_collection.py checks it against the raw regexes actually present, so the matrix never becomes a second authority for a dependency already declared and validated in one place; it keeps exactly the meaning it has always had. Categories preserve the distinctions the collection must not flatten: lexical notation, stateful acquisition, virtual-token acquisition, parser-selected lexical goals, grammar conflict, preprocessing, semantic validation, resource policy, and source fidelity.",
+  "categories": {
+    "lexer notation": "What the lexer SOURCE notation can express (a property of the description's own writing, not of a running scanner).",
+    "stateful acquisition": "Acquisition that must remember state across bytes (delimiter parameters, nesting) or participate by position.",
+    "virtual-token acquisition": "Emission of synthetic/zero-width tokens at source anchors without moving the byte cursor, under a finite progress policy.",
+    "parser-selected lexical goal": "A token's lexical class or extent is decided by the PARSER at a syntactic goal, not by global rule dominance.",
+    "grammar conflict": "A construct the pinned parser's lookahead cannot decide, which must be factored, dropped, or handed to the parser.",
+    "preprocessing": "Directive/inactive-region handling where the significant-token stream excludes (but preserves) non-compiled content.",
+    "semantic validation": "Checks beyond recognition (scope, typing, name resolution); out of scope for recognition-only profiles, so a cell is a scope statement, not a gap.",
+    "resource policy": "Host resource bounds (bytes, nesting, construction budget) that are separate from recognition; a refusal here is policy, never a grammar rejection.",
+    "source fidelity": "Properties a description needs to support transformations and incremental tooling over the original bytes."
+  },
+  "capabilities": [
+    {
+      "id": "lexer-source.scalar-escapes",
+      "category": "lexer notation",
+      "requirement": "Named scalar escapes (hex, Unicode, and individual control scalars such as \\v and \\f) are usable inside native character classes, so a rule can name exact scalars without dropping to a raw regex."
+    },
+    {
+      "id": "lexer-source.counted-repetition",
+      "category": "lexer notation",
+      "requirement": "Counted repetition {n} and {n,m} are expressible in native notation, so a bounded digit run (one to three digits) can be written natively."
+    },
+    {
+      "id": "acquisition.delimiter-parameter",
+      "category": "stateful acquisition",
+      "requirement": "A closing delimiter's extent depends on a parameter remembered from the opener (equals count, hash count, quote count), so the closer must match the opener's recorded value rather than any fixed closer. Quote/opener count is not the same thing as nesting depth."
+    },
+    {
+      "id": "acquisition.nested-mode",
+      "category": "stateful acquisition",
+      "requirement": "Acquisition tracks a nesting depth and restores the correct enclosing mode at each close (interpolation holes, embedded code/math, nested comments), so a closer is only recognised in the mode that opened it."
+    },
+    {
+      "id": "acquisition.position-participation",
+      "category": "stateful acquisition",
+      "requirement": "A lexical rule participates only at a particular source position (a start-of-file interpreter line, for example); a globally-valid rule cannot express it and a position-blind scanner mis-accepts or mis-rejects."
+    },
+    {
+      "id": "acquisition.virtual-tokens",
+      "category": "virtual-token acquisition",
+      "requirement": "Synthetic or zero-width tokens are emitted at source anchors without moving the byte cursor (Go automatic semicolon insertion, Python INDENT/DEDENT) under a finite progress policy: at commit, advance bytes OR consume one pending virtual event. A zero-width virtual token must never become a nullable lexical regex. Different languages may share the virtual-token contract while keeping different insertion policies."
+    },
+    {
+      "id": "lexical-goal.contextual-selection",
+      "category": "parser-selected lexical goal",
+      "requirement": "A token's lexical class is selected by the parser at a syntactic lexical goal (regex vs division in JavaScript; a contextual keyword that is an identifier in most positions and a keyword in one), not by global rule dominance over equal-length spans."
+    },
+    {
+      "id": "lexical-goal.parser-split",
+      "category": "parser-selected lexical goal",
+      "requirement": "A scanned operator token is split or rejoined by the parser according to state (C# '>>' as a shift versus two independent closing brackets), with sub-token spans derived from the original span so diagnostics still address the source."
+    },
+    {
+      "id": "grammar.lookahead-factoring",
+      "category": "grammar conflict",
+      "requirement": "A construct the pinned parser's lookahead cannot decide is factored out of the profile, dropped, or handed to the parser (call-prefix statements, generic is/as operands), with the cost recorded rather than hidden behind an anonymous budget refusal."
+    },
+    {
+      "id": "preprocessing.inactive-regions",
+      "category": "preprocessing",
+      "requirement": "Preprocessor directives and inactive regions are handled so the significant-token stream excludes content the active configuration does not compile, while that content is preserved for a consumer that needs it; preprocessing is kept separate from ordinary syntax."
+    },
+    {
+      "id": "validation.semantic",
+      "category": "semantic validation",
+      "requirement": "Semantic and context validation beyond recognition (scope, typing, name resolution, well-formedness that is not a CFG condition). Recognition-only profiles declare this out of scope, so a cell here states a boundary, not a defect."
+    },
+    {
+      "id": "policy.resource",
+      "category": "resource policy",
+      "requirement": "Host resource bounds (byte limits, nesting depth, construction budget) are enforced separately from recognition and reported with their policy reasons; a description never claims its grammar rejects oversized input, and a declared omission does not establish an architectural blocker."
+    },
+    {
+      "id": "recognition.lossless-source",
+      "category": "source fidelity",
+      "requirement": "Exact source byte spans for every recognised token are preserved so diagnostics and transformations can address the original bytes. Trivia preservation is a related but distinct requirement: a scanner that discards inter-token trivia cannot answer adjacency questions afterwards, which is why operator adjacency such as C# '>>' needs parser support rather than scanner state."
+    },
+    {
+      "id": "recognition.incremental-reuse",
+      "category": "source fidelity",
+      "requirement": "Cached tokenization state is reused only under equal relevant state — including lexical mode/goal and any pending virtual events — not source offset alone; speculative peek/probe must not commit mode, delimiter count, token queue or observer effects."
+    }
+  ]
+}

@@ -17,6 +17,24 @@
   "required_capabilities": [
     "lexer-source.raw-regex"
   ],
+  "capability_evidence": [
+    {
+      "id": "recognition.lossless-source",
+      "construct": "exact UTF-8 byte spans for recognised tokens; invalid cases pin failure category and span",
+      "status": "implemented",
+      "evidence": ["corpus.json#multibyte-token-span", "corpus.json#unicode-spans"],
+      "scope": "json rfc8259+ecma404-2nd syntax profile",
+      "note": "The corpus schema carries no span on accepted cases, so only invalid cases pin a failure category and byte span; valid-input span preservation is a property of the pinned runner rather than a per-token corpus assertion. Neither oracle reports spans, so this is Pyglot-side evidence only."
+    },
+    {
+      "id": "validation.semantic",
+      "construct": "value evaluation, number range/precision, UTF-8 encoding policy",
+      "status": "not-applicable",
+      "evidence": ["README.md"],
+      "scope": "json rfc8259+ecma404-2nd syntax profile",
+      "note": "Recognition-only profile: subset_scope and the README 'Known unsupported' list declare these out of scope, so this cell is a scope boundary, not an observed gap or an unmeasured omission."
+    }
+  ],
   "covered_constructs": [
     "all RFC 8259 grammar productions: object, array, string, number, true, false, null",
     "any value kind as a complete top-level document (RFC 8259 \u00a72 removes the object-or-array restriction)",

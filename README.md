@@ -38,8 +38,10 @@ installed copy; the consumer's own configuration is not edited and the tested so
 - `languages/<language>/` — one directory per language (e.g. `languages/json/`), containing the Pyglot grammar and
   lexer, the `language.json` manifest, the corpus manifest, the corpus fixtures and a coverage `README.md`. A versioned
   or profiled variant gets its own directory (e.g. `languages/lua-5.4-expanded/`). See `docs/collection-policy.md`.
-- `docs/` — collection policy, metadata schema, classification and migration record.
-- `scripts/` — collection validation and oracle-differential tooling (stdlib Python; no build step).
+- `docs/` — collection policy, metadata schema, classification and migration record, plus the capability vocabulary
+  and the generated capability matrix.
+- `scripts/` — collection validation, capability-matrix generation and oracle-differential tooling (stdlib Python; no
+  build step).
 - `tools/` — `pyglot-pin.json`, the canonical declaration of the Pyglot and runner revisions the corpora are verified
   against. It is the only place those revisions are written down.
 - `consumers/<name>/` — small Rust crates that consume a description through the public core API to demonstrate a
@@ -98,6 +100,26 @@ boundary: with the delimiter count held in host state and the closer question st
 scanner, the long-bracket inputs the description rejects parse through the real ELR(1) parser with exact global spans
 (`cargo test` → `12 passed; 0 failed`). Its README lists what this measured about the public acquisition API — including
 where the API does not yet express what a *streaming* consumer needs, which is reported rather than worked around.
+
+## Capability matrix
+
+[`docs/capability-matrix.md`](docs/capability-matrix.md) is a generated language-vs-capability matrix over the four
+descriptions above. It is a view, not a second source of truth: it is rendered from the capability vocabulary
+([`docs/capability-vocabulary.json`](docs/capability-vocabulary.json), which states each capability as an observable
+requirement rather than a demanded implementation) and from each description's `capability_evidence` array — the
+measured facts, each scoped to the version/profile it was measured against and resolved to an exact corpus, coverage-gap
+or resource-policy case. `scripts/validate_collection.py` re-renders the matrix and fails on any difference, so it
+cannot drift silently from its evidence.
+
+Cells carry the distinctions this collection must not flatten: implemented and exercised; observed gap (valid source
+input the profile rejects, with a pinned witness); declared limitation (a documented divergence, such as the C#
+`>>`-adjacency over-acceptance, that is neither an under-acceptance gap nor clean support); unmeasured omission
+(declared out of scope without a witness); not-applicable with a reason; or unknown (no entry recorded). A grammar
+conflict is never reported as a scanner insufficiency, nor a scanner insufficiency as a construction-budget refusal,
+and stateful acquisition, virtual-token acquisition, parser-selected lexical goals, preprocessing,
+semantic validation, resource policy and source fidelity stay separate claims. The matrix records what is *measured*
+for the current profiles; the capability requirements of planned profiles are planning in
+[`docs/collection-policy.md`](docs/collection-policy.md), not yet evidence.
 
 ## License
 
