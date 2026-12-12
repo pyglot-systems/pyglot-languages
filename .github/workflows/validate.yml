@@ -85,6 +85,11 @@ jobs:
           python3 scripts/check_json_oracle.py
           python3 scripts/check_lua_oracle.py
 
+      - name: Compare pyglot-query fixtures with the reference model and the core compiler
+        env:
+          PYGLOT_LAB: ${{ runner.temp }}/pyglot-runner-target/debug/pyglot-lab
+        run: python3 scripts/check_pyglot_query_oracle.py
+
       - name: Compare C# corpus and coverage gaps with Roslyn
         run: python3 scripts/check_csharp_oracle.py --build-dir "$RUNNER_TEMP/csharp-oracle"
 

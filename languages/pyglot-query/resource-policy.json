@@ -1,0 +1,26 @@
+{
+  "grammar": "grammar.pyglot",
+  "lexer": "lexer.lex",
+  "cases": [
+    {
+      "name": "nesting-depth-128",
+      "input": "fixtures/resource-policy/nesting-depth-128.pgq",
+      "accepted": true
+    },
+    {
+      "name": "nesting-depth-129",
+      "input": "fixtures/resource-policy/nesting-depth-129.pgq",
+      "accepted": true
+    },
+    {
+      "name": "byte-limit-16384",
+      "input": "fixtures/resource-policy/byte-limit-16384.pgq",
+      "accepted": true
+    },
+    {
+      "name": "byte-limit-16385",
+      "input": "fixtures/resource-policy/byte-limit-16385.pgq",
+      "accepted": true
+    }
+  ]
+}

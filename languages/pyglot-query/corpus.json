@@ -1,0 +1,231 @@
+{
+  "grammar": "grammar.pyglot",
+  "lexer": "lexer.lex",
+  "cases": [
+    {
+      "name": "component-children-captures",
+      "input": "fixtures/valid/component-children-captures.pgq",
+      "accepted": true
+    },
+    {
+      "name": "field-qualified-child",
+      "input": "fixtures/valid/field-qualified-child.pgq",
+      "accepted": true
+    },
+    {
+      "name": "field-adjacent-child",
+      "input": "fixtures/valid/field-adjacent-child.pgq",
+      "accepted": true
+    },
+    {
+      "name": "empty-terminal-head",
+      "input": "fixtures/invalid/empty-terminal-head.pgq",
+      "accepted": false,
+      "failure_kind": "unexpected_token",
+      "span": {
+        "start": 1,
+        "end": 10
+      }
+    },
+    {
+      "name": "empty-component-head",
+      "input": "fixtures/invalid/empty-component-head.pgq",
+      "accepted": false,
+      "failure_kind": "unexpected_token",
+      "span": {
+        "start": 1,
+        "end": 11
+      }
+    },
+    {
+      "name": "terminal-field-child",
+      "input": "fixtures/valid/terminal-field-child.pgq",
+      "accepted": true
+    },
+    {
+      "name": "component-field-child",
+      "input": "fixtures/valid/component-field-child.pgq",
+      "accepted": true
+    },
+    {
+      "name": "qualified-head-colon-name",
+      "input": "fixtures/valid/qualified-head-colon-name.pgq",
+      "accepted": true
+    },
+    {
+      "name": "colon-head",
+      "input": "fixtures/valid/colon-head.pgq",
+      "accepted": true
+    },
+    {
+      "name": "bare-colon-child",
+      "input": "fixtures/invalid/bare-colon-child.pgq",
+      "accepted": false,
+      "failure_kind": "unexpected_token",
+      "span": {
+        "start": 3,
+        "end": 4
+      }
+    },
+    {
+      "name": "field-without-child",
+      "input": "fixtures/invalid/field-without-child.pgq",
+      "accepted": false,
+      "failure_kind": "unexpected_token",
+      "span": {
+        "start": 5,
+        "end": 6
+      }
+    },
+    {
+      "name": "repeated-capture-labels",
+      "input": "fixtures/valid/repeated-capture-labels.pgq",
+      "accepted": true
+    },
+    {
+      "name": "capture-space-separated",
+      "input": "fixtures/invalid/capture-space-separated.pgq",
+      "accepted": false,
+      "failure_kind": "lexical_failure",
+      "span": {
+        "start": 4,
+        "end": 5
+      }
+    },
+    {
+      "name": "capture-name-missing",
+      "input": "fixtures/invalid/capture-name-missing.pgq",
+      "accepted": false,
+      "failure_kind": "lexical_failure",
+      "span": {
+        "start": 4,
+        "end": 5
+      }
+    },
+    {
+      "name": "capture-colon-name",
+      "input": "fixtures/valid/capture-colon-name.pgq",
+      "accepted": true
+    },
+    {
+      "name": "capture-colon-in-name",
+      "input": "fixtures/valid/capture-colon-in-name.pgq",
+      "accepted": true
+    },
+    {
+      "name": "trailing-pattern",
+      "input": "fixtures/invalid/trailing-pattern.pgq",
+      "accepted": false,
+      "failure_kind": "unexpected_token",
+      "span": {
+        "start": 4,
+        "end": 5
+      }
+    },
+    {
+      "name": "unterminated-pattern",
+      "input": "fixtures/invalid/unterminated-pattern.pgq",
+      "accepted": false,
+      "failure_kind": "early_eof",
+      "span": {
+        "start": 2,
+        "end": 2
+      }
+    },
+    {
+      "name": "empty-head",
+      "input": "fixtures/invalid/empty-head.pgq",
+      "accepted": false,
+      "failure_kind": "unexpected_token",
+      "span": {
+        "start": 1,
+        "end": 2
+      }
+    },
+    {
+      "name": "empty-input",
+      "input": "fixtures/invalid/empty-input.pgq",
+      "accepted": false,
+      "failure_kind": "early_eof",
+      "span": {
+        "start": 0,
+        "end": 0
+      }
+    },
+    {
+      "name": "hash-head-name",
+      "input": "fixtures/valid/hash-head-name.pgq",
+      "accepted": true
+    },
+    {
+      "name": "hash-capture-name",
+      "input": "fixtures/valid/hash-capture-name.pgq",
+      "accepted": true
+    },
+    {
+      "name": "hash-comment-inline",
+      "input": "fixtures/invalid/hash-comment-inline.pgq",
+      "accepted": false,
+      "failure_kind": "unexpected_token",
+      "span": {
+        "start": 0,
+        "end": 1
+      }
+    },
+    {
+      "name": "nbsp-trivia",
+      "input": "fixtures/valid/nbsp-trivia.pgq",
+      "accepted": true
+    },
+    {
+      "name": "control-scalar-in-name",
+      "input": "fixtures/valid/control-scalar-in-name.pgq",
+      "accepted": true
+    },
+    {
+      "name": "unicode-names",
+      "input": "fixtures/valid/unicode-names.pgq",
+      "accepted": true
+    },
+    {
+      "name": "empty-category-head-word",
+      "input": "fixtures/invalid/empty-category-head-word.pgq",
+      "accepted": false,
+      "failure_kind": "unexpected_token",
+      "span": {
+        "start": 1,
+        "end": 11
+      }
+    },
+    {
+      "name": "field-capture-not-child",
+      "input": "fixtures/invalid/field-capture-not-child.pgq",
+      "accepted": false,
+      "failure_kind": "unexpected_token",
+      "span": {
+        "start": 10,
+        "end": 12
+      }
+    },
+    {
+      "name": "double-capture",
+      "input": "fixtures/invalid/double-capture.pgq",
+      "accepted": false,
+      "failure_kind": "unexpected_token",
+      "span": {
+        "start": 10,
+        "end": 12
+      }
+    },
+    {
+      "name": "field-double-colon",
+      "input": "fixtures/valid/field-double-colon.pgq",
+      "accepted": true
+    },
+    {
+      "name": "trailing-crlf",
+      "input": "fixtures/valid/trailing-crlf.pgq",
+      "accepted": true
+    }
+  ]
+}

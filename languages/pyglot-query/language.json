@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "id": "pyglot-query",
+  "language": "Pyglot structural query",
+  "language_version": "strict-compiler",
+  "profile": "raw-syntax",
+  "default": true,
+  "subset_status": "full-for-profile",
+  "subset_scope": "The complete *syntax* of the strict structural-query language accepted by the Pyglot core query compiler (compile_query in core/src/structural.rs): one root S-expression pattern, node-kind heads with optional terminal:/component: category prefixes, ordered immediate-child subsequences with optional field constraints, and adjacent @captures. Recognition only — schema resolution, matching semantics, capture binding and host resource policy (16,384 UTF-8 bytes per query; 128-pattern nesting depth) are host behaviour and are not part of this description.",
+  "status": "candidate",
+  "entry": {
+    "grammar": "grammar.pyglot",
+    "lexer": "lexer.lex"
+  },
+  "corpus": "corpus.json",
+  "coverage": "README.md",
+  "required_capabilities": [
+    "lexer-source.raw-regex"
+  ],
+  "covered_constructs": [
+    "exactly one root pattern; trailing input after the root pattern is not part of the language",
+    "head names: any nonempty run of Unicode scalars excluding whitespace, parentheses and '@' — no global colon splitting and no conventional-identifier restriction; ':' and '#' are ordinary name characters",
+    "qualified heads: terminal:NAME and component:NAME category prefixes (whole WORD tokens under longest match); (component::) is a qualified head whose name is ':'; (:) is a valid head (possibly schema-invalid at preparation time)",
+    "ordered immediate-child subsequences: each child pattern occupies one position of the same ordered, distinct subsequence of the root's immediate children; no descendant or wildcard form exists in this syntax",
+    "field constraints: a child may be preceded by a field token ending in ':' with a nonempty prefix; both empty categories (terminal:, component:) are valid field tokens even though they are invalid heads, so '(X terminal: (Y))' is a valid field constraint while '(terminal:)' is not",
+    "captures: '@name' adjacent to a closed pattern — '@' immediately followed by a nonempty name; capture names may contain ':' and '#'; duplicate capture labels are accepted (binding policy is host behaviour)",
+    "whitespace: the Unicode White_Space scalars (Rust char::is_whitespace) between any two tokens — NBSP (U+00A0) is trivia while U+001C (FILE SEPARATOR) is name material; both boundaries are pinned by fixtures",
+    "unbounded recognition: the grammar carries no size or nesting limit; host resource policy is separate (see known_unsupported and resource-policy.json)",
+    "exact UTF-8 byte spans for every rejected token, pinned by the conformance corpus"
+  ],
+  "known_unsupported": [
+    "not an authoritative compiler: this description is a conformance comparator for the core query compiler's syntax. Schema validity, matching semantics, capture binding and query execution are core behaviour and are neither described nor asserted here; replacing the core frontend with this description is a separate bootstrapping/design decision and not a prerequisite of it.",
+    "host resource policy — a 16,384 UTF-8-byte bound and a 128-pattern nesting bound enforced by the core compiler — is NOT grammar: the description recognises arbitrarily large and deeply nested queries. No conformance fixture claims the grammar rejects oversized input. The four boundary cases (depth 128/129, 16,384/16,385 bytes) live in a separate documented resource-policy group (resource-policy.json with fixtures/resource-policy/): the grammar accepts all four there, and scripts/check_pyglot_query_oracle.py additionally asserts that the host rejects exactly the two oversized inputs, with its policy messages ('query exceeds 16 KiB limit', 'query nesting exceeds 128 nodes') as the rejection reason.",
+    "no comment form exists in the raw syntax: '#' is an ordinary name character, so a leading '#' is a syntax error (the hash-comment-inline fixture). A consumer that reads queries from files may define its own '#' line-comment stripping as an adapter concern — the pinned runner's --query-file path does exactly that — but that adapter is outside this description, and inline query inputs are never comment-stripped.",
+    "descendant queries, wildcards, predicates and implicit schema validation do not exist in this syntax; the core compiler documents them as intentionally not implicit. A compiled query is only meaningful once prepared against a structural schema, which this description does not model.",
+    "capture adjacency is strict: whitespace between a closed pattern and '@' is allowed trivia, but a capture token may not contain whitespace, parentheses or '@', so '@ name' is not a capture (the capture-space-separated fixture). The core compiler rejects the same input at its parse stage with a different message; both hosts reject, and the corpus pins the description's lexical category.",
+    "heads may not be exactly 'terminal:' or 'component:' (the category prefix alone leaves an empty name), and field tokens must end in ':' with a nonempty prefix; these are lexical/parse facts of the syntax, pinned by the empty-terminal-head, empty-component-head, field-without-child and bare-colon-child fixtures.",
+    "non-UTF-8 byte sequences: the runner consumes descriptions and inputs as UTF-8 text, so an encoding-validation policy is not part of this description"
+  ],
+  "provenance": {
+    "origin": "Authored candidate description from the pyglot-query language contribution package; reviewed against core/src/structural.rs (lex_query, take_name, parse_pattern, compile_query) at core revision 5ebe17c6065241195c156aab072721b0bb38b162. That file is byte-identical at the pinned runner's core revision 321e0fc6511b4dde4ea1b906efc69689e8e8dbda and at core draft revisions 613d6707c18c and c4c600bc848f (verified by diff), and the full differential was re-run against a scratch runner built on c4c600bc848f with identical results — so the description targets every recorded revision.",
+    "fixture_seeds": "The contribution's 35 fixed discriminating cases; every accepted/rejected verdict was independently re-reviewed against the description and the preserved reference model before being pinned (the package flags were not copied blindly). The four host-resource-boundary cases were split out of the conformance corpus into the resource-policy group so they cannot masquerade as grammar-rejection claims.",
+    "spec_references": [
+      "No external standard: the query language is defined by the core implementation itself",
+      "core/src/structural.rs doc commentary at the revisions above (compile_query, parse_pattern) — the de facto syntax definition this description mirrors"
+    ],
+    "third_party": "The grammar, lexer, all 35 fixture verdicts and the executable reference model derive from the pyglot-query language contribution package, contributed to this repository under its MIT OR Apache-2.0 dual license. No other third-party material.",
+    "oracle_note": "The preserved reference model (oracle/query_reference_model.py) re-implements the compiler's character-level rules and this description's token partition independently of the runtime; it was reviewed against core revision 5ebe17c6065241195c156aab072721b0bb38b162 and describes all three recorded revisions identically. It decides acceptance and the raw pattern/capture/field tree only — never schema validity, matching semantics or capture binding — and scripts/check_pyglot_query_oracle.py additionally asserts the host resource-policy rejections with their policy messages.",
+    "adoption_note": "The candidate grammar and lexer were adopted unchanged in rules after native compilation and the full fixture differential confirmed them; only semantic commentary was added, and EMPTY_CATEGORY was rewritten in native notation (\"terminal\" | \"component\") \":\" — verified token-equivalent to the raw-regex original by identical token streams over the whole fixture corpus and a 22-input boundary battery."
+  },
+  "license": "MIT OR Apache-2.0",
+  "test_corpus": {
+    "manifest": "corpus.json",
+    "runner": "pyglot-lab corpus CORPUS.json (one scanner and parser plan per description)",
+    "valid_cases": 17,
+    "invalid_cases": 14,
+    "invalid_failure_categories": [
+      "early_eof",
+      "lexical_failure",
+      "unexpected_token"
+    ],
+    "excluded_failure_categories": [
+      "internal",
+      "parse_conflict"
+    ],
+    "note": "No conformance case asserts internal or parse_conflict: an infrastructure error, a budget exhaustion or a grammar-generation conflict is never a legitimate rejection of a source-language input, and the host resource bounds are budget-like policy rather than grammar. Invalid cases pin the failure category *and* the UTF-8 byte span, so a scanner or parser regression that changes the reported location is visible. The four resource-boundary cases are NOT conformance cases: they live in resource-policy.json, where the grammar accepts all four, and their host-policy rejections are asserted with reasons by scripts/check_pyglot_query_oracle.py."
+  },
+  "independent_comparison": {
+    "method": "python3 scripts/check_pyglot_query_oracle.py [--lab PATH]: every conformance fixture is compared across the corpus expectation, the pinned runner's verdict on the description (pyglot-lab corpus), the preserved Python reference model (oracle/query_reference_model.py), and core's compile_query verdict driven through the runner's search --query path (classified by protocol error kind: query_syntax = compiler rejection; query_schema = compiler acceptance with schema-preparation rejection against this description's own schema, which is expected because the fixture names are query-language examples, not node kinds of this grammar). The default run adds a deterministic subset of the contribution's seed-193 stream (150 random + 150 generated/mutated inputs) across all three implementations — agreement is asserted, placeholder failure categories are never compared; --full additionally runs the contribution's complete 40,040-input sweep (counts asserted against the recorded result) plus a wider capped Rust-side sample.",
+    "oracles": [
+      {
+        "name": "python-reference-model",
+        "description": "oracle/query_reference_model.py — an independent character-level model of the strict query compiler (lex_query/take_name/parse_pattern semantics, Unicode White_Space set) beside a token-class model of this description; reviewed against core revision 5ebe17c6065241195c156aab072721b0bb38b162, byte-identical through core draft revisions 613d6707c18c and c4c600bc848f. The two sides are compared on acceptance AND the raw pattern/capture/field tree."
+      },
+      {
+        "name": "core-compile-query",
+        "description": "the published core compiler, driven through the pinned runner's search --query path. Framing: the existing compiler is a syntax oracle for the description, NOT an oracle for its own correctness — the fixtures carry independently reviewed verdicts, and any disagreement is reported, never silently resolved by picking a side."
+      }
+    ],
+    "documented_divergences": []
+  },
+  "consumers": {
+    "known": [],
+    "planned": [
+      "pyglot-examples: the query-file source adapter and recipe runner may load this description through the collection checkout override once a published snapshot exists; the .pgq extension and pyglot-query editor id used by the fixtures are proposals, not an adopted format",
+      "pyglot CLI: named-language resolution once language-source resolution lands"
+    ]
+  }
+}
