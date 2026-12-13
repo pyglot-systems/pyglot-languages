@@ -11,8 +11,9 @@
   },
   "core": {
     "repository": "https://github.com/pyglot-systems/pyglot",
-    "revision": "321e0fc6511b4dde4ea1b906efc69689e8e8dbda",
-    "resolved_by": "the runner's Cargo.lock, which pins the core dependency; this file records the same revision so that recognition and fixture-seed provenance can be tied to one build"
+    "revision": "db891b08aa9e1fa27413a3fd6bd830ac7e871b06",
+    "resolved_by": "the runner's Cargo.lock, which pins the core dependency; this file records the same revision so that recognition and fixture-seed provenance can be tied to one build",
+    "transitional_note": "The combined-form descriptions (pyglot-query as of the concise adoption) were verified on the core revision above through a combined-support runner revision that is not yet published, so this field and the runner field are temporarily split: the pinned pre-combined runner revision resolves core 321e0fc6511b4dde4ea1b906efc69689e8e8dbda through its Cargo.lock, and its corpus command cannot load a combined manifest. The consumer crate compiles and its 12 tests pass against the core revision above (verified locally, 2026-12-13). Bumping the runner field to the published combined-support revision — which moves both fields into one build again and turns the combined corpus steps green — is the maintainer's single coherent pin update; do not treat this field as describing what the pinned runner currently resolves."
   },
   "external_oracles": [
     {

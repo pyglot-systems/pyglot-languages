@@ -12,6 +12,8 @@ It checks the *contract* around a description, which nothing else checks end to 
   fields), unique case names, the valid/invalid assertion shape and the
   failure-category vocabulary -- including the rule that ``internal`` and
   ``parse_conflict`` never belong in a conformance corpus,
+* the description entry form: exactly one combined ``language`` source or a split
+  ``grammar`` + ``lexer`` pair, agreed between the manifest and its runner manifests,
 * every referenced path is an existing regular file inside its own description
   directory (no traversal, no symlink escape),
 * declared lexical capabilities versus the raw regexes actually present,
@@ -51,6 +53,12 @@ FORBIDDEN_FAILURE_KINDS = {"internal", "parse_conflict"}
 
 MANIFEST = "language.json"
 CORPUS = "corpus.json"
+# The two description entry forms a manifest may name, mirroring the runner's
+# corpus contract: one combined `language` source (a section-marked file whose
+# lexer section carries the lexical rules) or a split `grammar` + `lexer` pair.
+# A description directory's entry form is validated exactly once, in
+# validate_manifest; corpus and gap manifests must use the same one.
+LANGUAGE = "language.pyglot"
 GRAMMAR = "grammar.pyglot"
 LEXER = "lexer.lex"
 README = "README.md"
@@ -86,7 +94,7 @@ CASE_FIELDS = {"name", "input", "accepted", "failure_kind", "span"}
 # holding those cases, the directory they live in, and why they are gaps rather than invalid
 # inputs. See validate_coverage_gaps for the claim this separation preserves.
 GAP_DECLARATION_FIELDS = {"manifest", "fixture_directory", "note"}
-MANIFEST_PATH_FIELDS = [("entry", "grammar"), ("entry", "lexer"), ("corpus",), ("coverage",)]
+MANIFEST_PATH_FIELDS = [("corpus",), ("coverage",)]
 # Capability matrix: a generated view (docs/capability-matrix.md) over two evidence
 # sources — docs/capability-vocabulary.json (the capability requirements) and each
 # manifest's optional capability_evidence array (the measured facts). The validator
@@ -202,6 +210,7 @@ def validate_manifest(language_dir: Path) -> dict | None:
     check(manifest["license"] in LICENSE_EXPRESSIONS,
           f"{where}: license is a known expression (got {manifest['license']!r})")
 
+    validate_entry(language_dir, manifest, where)
     for spec in MANIFEST_PATH_FIELDS:
         if len(spec) == 2:
             group, field = spec
@@ -240,6 +249,30 @@ def validate_manifest(language_dir: Path) -> dict | None:
     return manifest
 
 
+def validate_entry(language_dir: Path, manifest: dict, where: str) -> dict | None:
+    """The description entry is exactly one combined source or one split pair.
+
+    The runner refuses mixed or empty entries as ``corpus_format`` errors rather than
+    silently prioritising one form, so an entry that names both forms would make the
+    description loadable by the validator's checks but not by the tool that produces
+    the corpus evidence. Returns the entry's path fields (key -> value) for the
+    per-manifest agreement checks, or None when the entry is malformed.
+    """
+    entry = manifest.get("entry")
+    if not check(isinstance(entry, dict), f"{where}: entry is an object"):
+        return None
+    combined, split = "language" in entry, {"grammar", "lexer"} <= set(entry)
+    unknown = set(entry) - {"language", "grammar", "lexer"}
+    check(not unknown, f"{where}: entry names no unknown fields (found {sorted(unknown)})")
+    if not check(combined != split, f"{where}: entry names exactly one description form "
+                                    f"(combined `language` or the split `grammar` + `lexer` pair; got {sorted(entry)})"):
+        return None
+    fields = {"language": entry["language"]} if combined else {key: entry[key] for key in ("grammar", "lexer")}
+    for key, value in fields.items():
+        validate_path(language_dir, value, f"{where}: entry.{key}")
+    return fields
+
+
 def validate_corpus(language_dir: Path, manifest: dict) -> None:
     corpus_path = language_dir / CORPUS
     where = rel(corpus_path)
@@ -252,15 +285,17 @@ def validate_corpus(language_dir: Path, manifest: dict) -> None:
         return
 
     # The runner uses serde deny_unknown_fields: an unknown key is a hard error there, so
-    # an unknown key here is a contract violation rather than a warning.
-    check(set(corpus) == {"grammar", "lexer", "cases"},
-          f"{where}: keys are exactly grammar, lexer, cases (got {sorted(corpus)})")
-    check(corpus.get("grammar") == manifest["entry"]["grammar"],
-          f"{where}: grammar agrees with the manifest entry")
-    check(corpus.get("lexer") == manifest["entry"]["lexer"],
-          f"{where}: lexer agrees with the manifest entry")
-    validate_path(language_dir, corpus.get("grammar"), f"{where}: grammar")
-    validate_path(language_dir, corpus.get("lexer"), f"{where}: lexer")
+    # an unknown key here is a contract violation rather than a warning. The description
+    # keys must use the manifest's entry form — one combined `language` or the split
+    # `grammar` + `lexer` pair — and name exactly the files the manifest declares.
+    combined = "language" in manifest["entry"]
+    expected_keys = {"language", "cases"} if combined else {"grammar", "lexer", "cases"}
+    check(set(corpus) == expected_keys,
+          f"{where}: keys are exactly {sorted(expected_keys)} (got {sorted(corpus)})")
+    for key in expected_keys - {"cases"}:
+        check(corpus.get(key) == manifest["entry"][key],
+              f"{where}: {key} agrees with the manifest entry")
+        validate_path(language_dir, corpus.get(key), f"{where}: {key}")
 
     cases = corpus.get("cases")
     if not check(isinstance(cases, list) and len(cases) > 0, f"{where}: cases is a non-empty list"):
@@ -373,10 +408,12 @@ def validate_coverage_gaps(language_dir: Path, manifest: dict) -> None:
         check(False, f"{rel(gaps_path)}: parses as JSON ({error})")
         return
     where = rel(gaps_path)
-    check(set(gaps) == {"grammar", "lexer", "cases"},
-          f"{where}: keys are exactly grammar, lexer, cases (got {sorted(gaps)})")
-    check(gaps.get("grammar") == manifest["entry"]["grammar"] and gaps.get("lexer") == manifest["entry"]["lexer"],
-          f"{where}: grammar and lexer agree with the manifest entry")
+    combined = "language" in manifest["entry"]
+    expected_keys = {"language", "cases"} if combined else {"grammar", "lexer", "cases"}
+    check(set(gaps) == expected_keys,
+          f"{where}: keys are exactly {sorted(expected_keys)} (got {sorted(gaps)})")
+    for key in expected_keys - {"cases"}:
+        check(gaps.get(key) == manifest["entry"][key], f"{where}: {key} agrees with the manifest entry")
 
     cases = gaps.get("cases")
     if not check(isinstance(cases, list) and len(cases) > 0, f"{where}: cases is a non-empty list"):
@@ -438,7 +475,9 @@ def validate_readme(language_dir: Path, manifest: dict) -> None:
         check(re.search(rf"^#+ .*{re.escape(section)}", text, re.MULTILINE) is not None,
               f"{where}: section '{section}' present")
     if RAW_REGEX_CAPABILITY in manifest.get("required_capabilities", []):
-        gaps = raw_regex_rules((language_dir / manifest["entry"]["lexer"]).read_text(encoding="utf-8"))
+        entry = manifest["entry"]
+        lexer_file = entry.get("language", entry.get("lexer"))
+        gaps = raw_regex_rules((language_dir / lexer_file).read_text(encoding="utf-8"))
         check(len(gaps) > 0 and "Lexical capability gaps" in text,
               f"{where}: raw-regex rules {sorted(gaps)} are justified by a capability-gap section")
 

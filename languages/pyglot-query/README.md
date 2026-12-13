@@ -14,24 +14,31 @@ the differential reports disagreements instead of resolving them.
 
 | File | Role |
 |---|---|
-| `grammar.pyglot` | the production grammar (compiles natively to a conflict-free ELR(1) parser) |
-| `lexer.lex` | the lexical rules; native notation except four raw-regex word rules (see below) |
+| `language.pyglot` | the production description: one combined concise source (`lexer` + `parser` sections), fully native — compiles natively to a conflict-free ELR(1) parser |
 | `corpus.json` + `fixtures/valid/`, `fixtures/invalid/` | 31 conformance cases (17 valid, 14 invalid) |
 | `resource-policy.json` + `fixtures/resource-policy/` | 4 host-resource-boundary cases — a separate documented group, never conformance rejections (see Corpus) |
 | `oracle/query_reference_model.py` | the preserved independent reference model (two parsers, 40,040-input sweep) |
 
 ## Consuming this description
 
-The description is consumed by the pinned `pyglot-lab` runner (revision declared in
-`tools/pyglot-pin.json`; the runner is built from the pyglot-examples checkout at that
-revision):
+The description is consumed by the `pyglot-lab` runner built from the revision
+declared in `tools/pyglot-pin.json` — the combined `language` manifest entry
+requires the combined-support runner revision, which is pending publication
+(see Status; local verification used the exact revision recorded in Provenance):
 
 ```bash
-pyglot-lab check languages/pyglot-query/grammar.pyglot            # ELR(1) generation
 pyglot-lab corpus languages/pyglot-query/corpus.json              # 31 conformance cases
 pyglot-lab corpus languages/pyglot-query/resource-policy.json     # 4 boundary cases (grammar accepts)
 python3 scripts/check_pyglot_query_oracle.py --lab "$PYGLOT_LAB"  # the four-way differential
 ```
+
+The `corpus` command is the combined-description entry point: it compiles the
+single source through the combined front end — one scanner plan and one parser
+plan per manifest, ELR(1) generation included. The `check`/`scan`/`parse`/`search`
+commands still take split-file inputs; `scripts/check_pyglot_query_oracle.py`
+feeds `search` the same adopted file's `lexer` and `parser` section bodies, cut
+at the top-level section markers (a transport-level split, no re-authored
+description — see the script's `split_sections`).
 
 Query sources are exact UTF-8 bytes passed inline (`search --query`): the raw syntax has
 **no comment form** — `#` is an ordinary name character. The runner's `--query-file`
@@ -93,34 +100,104 @@ editor id are proposals, not an adopted format.
 
 ## Lexical capability gaps
 
-Four rules keep a whole-rule raw regex. Each is forced by a capability gap of the native
-lexical notation, not author preference; the manifest lists `lexer-source.raw-regex` as
-a required capability so the dependency is visible rather than implicit.
+**Closed by the combined concise adoption** (see below): the description now
+carries **no raw-regex rule**, and `language.json` declares no
+`lexer-source.raw-regex` capability.
 
-| Gap | Missing capability | Where it bites |
+The split lexer's four raw-regex rules (`WORD`, `FIELD_WORD`, `CAPTURE`,
+`WHITESPACE`) were forced by notation gaps at authoring time: native classes
+had no numeric/scalar escapes, so the Unicode White_Space set could not be
+enumerated (G1); a raw regex was a whole-rule pattern that could not live
+inside a fragment, so one inexpressible sub-pattern forced the entire rule raw
+(G2); and `\p{White_Space}` property classes were absent from the pinned
+notation — and gated inside negated classes even in revisions that added them
+(G3, a version bound explicitly recorded at the time). Core revisions from
+`4c7f4bd326e9` carry numeric escapes in native classes, so both classes the
+query syntax needs are written natively in `language.pyglot`: the `NAME_CHAR`
+fragment's negated class enumerates White_Space plus the three delimiters
+(`(`, `)`, `@`), and `WHITESPACE` enumerates White_Space itself.
+
+The fidelity-by-construction argument carries over from the enumeration rather
+than from the regex syntax: White_Space members are exactly U+0009–U+000D,
+U+0020, U+0085, U+00A0, U+1680, U+2000–U+200A, U+2028, U+2029, U+202F, U+205F
+and U+3000 — nothing below U+0009, nothing between U+000E and U+001F, nothing
+above U+3000 — which is what Rust's `char::is_whitespace` (the modelled
+compiler's `\s`) reports. `nbsp-trivia` and `control-scalar-in-name` pin both
+sides of the boundary, and the token-evidence parity over the whole corpus
+(152 observations against the former `/\s+/`-based pair) pins the enumeration
+against the old behaviour for every corpus input. An enumeration was chosen
+over a property class deliberately: it is version-stable evidence tied to the
+fixtures, not a property table that can drift under the description, and
+property members inside negated classes remain a gated core capability.
+
+`EMPTY_CATEGORY` was already native before the migration —
+`("terminal" | "component") ":"` there, grouped per full literal as `("terminal:" | "component:")` here — and was verified token-equivalent to
+the raw-regex original (`/(?:terminal|component):/`): identical terminal
+streams, rules, byte spans and lexemes across the whole fixture corpus plus a
+22-input boundary battery covering dominance ties (`terminal:`, `component:` vs
+`WORD`/`FIELD_WORD`), qualified heads (`terminal:STRING`, `component::`,
+`field::`, `::`), the whitespace boundary scalars and CRLF trivia.
+
+## Combined concise adoption
+
+The production description is one combined concise source, `language.pyglot`:
+a `lexer` section and a `parser` section in a single file, compiled through the
+combined source front end into the same scanner plan and parser plan the former
+split pair produced. The pair (`grammar.pyglot` + `lexer.lex`) was retired in
+the same change that adopted the combined file; its semantic commentary lives
+on in the combined file's comments, and its verification history stays in this
+README and the `language.json` provenance notes.
+
+Concise constructs the description uses:
+
+| Construct | Where | Replaces |
 |---|---|---|
-| G1 | The Unicode White_Space set cannot be denoted in a native character class of the pinned runner revision: its classes support only the escapes `\t \n \r \\ \" \] \[ \- \^` (no hex/scalar escapes), so the ~30 White_Space scalars cannot be enumerated; `\p{…}` property classes are absent from the lexer notation of the pinned runner revision, and even in core revisions that have them, property members are rejected inside negated classes (`PropertyInNegatedClass`). The complement `N = alphabet \ (White_Space ∪ { ( ) @ })` is therefore inexpressible in the pinned notation. Version bound: core draft `c4c600bc848f` added numeric escapes to native classes (only Unicode property escapes are gated in negated classes), and a fully native lexer built on them produces identical token streams on all 57 corpus + boundary-battery inputs against a draft-based runner; the raw rules remain forced for the pinned toolchain the description must run on | `WORD`, `FIELD_WORD`, `CAPTURE` (all built on N) |
-| G2 | A raw regex is a whole-rule pattern only — it cannot be combined with native atoms nor used inside a `fragment` — so one inexpressible sub-pattern forces the *entire* rule raw | `CAPTURE` loses its native `"@"` literal atom; the word rules lose named-fragment structure |
-| G3 | Version bound: `WHITESPACE` could be written `[\p{White_Space}]+` in core revisions with property-class support, but the pinned runner revision cannot parse that notation at all, and the description must run on the pinned toolchain | `WHITESPACE` keeps `/\s+/` |
+| Bare literal rule | `"("`, `")"` (lexer) | `LPAREN = "(" -> LPAREN`, `RPAREN = ")" -> RPAREN` |
+| Inline quoted-literal terminals | `Pattern = "(" Head Child* ")" CAPTURE?` | the `terminal LPAREN` / `terminal RPAREN` declarations |
+| `fragment` with a native negated class | `NAME_CHAR` | the raw-regex complement `[^\s()@]` under the three word rules — `#` and `:` stay ordinary name characters because the class excludes only White_Space and the three delimiters |
+| Enumerated native class for trivia | `WHITESPACE` | the raw regex `/\s+/` (same scalar set, natively written) |
+| Pairwise dominance block | three `a > b` edges, unchanged | — (identical arbitration: equal-length overlaps only) |
 
-`WHITESPACE = /\s+/` additionally carries a fidelity-by-construction argument: the
-modelled compiler's lexical classes are regex-engine `\s`, i.e. exactly Rust's
-`char::is_whitespace` (Unicode White_Space). Keeping the same pattern keeps the
-description's lexer token-identical to the modelled behaviour by construction, rather
-than re-deriving it through a second notation whose property tables could drift. The
-`nbsp-trivia` and `control-scalar-in-name` fixtures pin both sides of the boundary
-either way.
+**Deliberate terminal identity change.** The two parentheses no longer emit
+`LPAREN`/`RPAREN` — each bare literal rule emits its literal as both its
+terminal identity and its authored rule name. The declared old-to-new terminal
+identity mapping (the adoption contract a comparing tool must supply, because
+the runner never infers one) is:
 
-`EMPTY_CATEGORY` is **native** — `("terminal" | "component") ":"` — because no gap forces
-it raw. The rewrite was verified token-equivalent to the raw-regex original
-(`/(?:terminal|component):/`): identical terminal streams, rules, byte spans and lexemes
-across the whole fixture corpus plus a 22-input boundary battery covering dominance ties
-(`terminal:`, `component:` vs `WORD`/`FIELD_WORD`), qualified heads (`terminal:STRING`,
-`component::`, `field::`, `::`), the whitespace boundary scalars and CRLF trivia.
+```text
+LPAREN → "("    RPAREN → ")"    everything else → identity
+```
+
+applied to both the `terminal` and the `rule` field of every token observation.
+This compact variant is the shipped description; the identity-preserving
+compatible variant was the equivalence-proof control and is not maintained
+here.
+
+**Verification (reproducible).** A `pyglot-lab` built from the
+combined-support runner revision (see Provenance for the exact verified
+revisions):
+
+```bash
+# 1. native corpus parity under the combined entry: 31/31 and 4/4, rc 0
+pyglot-lab corpus languages/pyglot-query/corpus.json
+pyglot-lab corpus languages/pyglot-query/resource-policy.json
+
+# 2. evidence parity under the declared mapping: capture token evidence for the
+#    retired split baseline (recovered from the history that retired it) and for
+#    the combined file, apply the mapping to the baseline's terminal AND rule
+#    identities, and require field-equal JSON payloads — 152 token observations
+#    and 31 scanner stop records across the 31 cases.
+pyglot-lab corpus SPLIT-BASELINE.json --evidence tokens --format json
+pyglot-lab corpus languages/pyglot-query/corpus.json --evidence tokens --format json
+
+# 3. the independent differential is unchanged: four-way fixture table plus the
+#    seeded sample, 0 disagreements
+python3 scripts/check_pyglot_query_oracle.py --lab "$PYGLOT_LAB"
+```
 
 ## Corpus
 
-`corpus.json` holds 31 conformance cases — 17 valid, 14 invalid — run by the pinned
+`corpus.json` holds 31 conformance cases — 17 valid, 14 invalid — run by the corpus
 runner against this description (one scanner and parser plan per description):
 
 ```bash
@@ -156,7 +233,7 @@ claim above.
 ## Independent comparison
 
 `scripts/check_pyglot_query_oracle.py` compares four verdicts for every conformance
-fixture: the corpus expectation, the pinned runner's verdict on the description, the
+fixture: the corpus expectation, the runner's verdict on the description, the
 preserved Python reference model (`oracle/query_reference_model.py`), and core's
 `compile_query` verdict driven through the runner's `search --query` path. The compiler
 verdict is classified by protocol error kind, not exit status alone: `query_syntax` is a
@@ -182,7 +259,8 @@ character-level model of the strict query compiler (`lex_query`/`take_name`/
 `parse_pattern` semantics, the explicit Unicode White_Space set) beside a token-class
 model of this description. It was reviewed against `core/src/structural.rs` at core
 revision `5ebe17c6065241195c156aab072721b0bb38b162`; that file is byte-identical at the
-pinned runner's core revision `321e0fc6511b4dde4ea1b906efc69689e8e8dbda` and at core
+core revision resolved by the pinned pre-combined runner's Cargo.lock
+(`321e0fc6511b4dde4ea1b906efc69689e8e8dbda`) and at core
 draft revision `613d6707c18c` (verified by diff), so the model describes all three.
 
 One mechanism divergence is documented rather than divergent in verdict:
@@ -203,17 +281,34 @@ executable differential model is preserved as `oracle/query_reference_model.py` 
 its provenance recorded in its module docstring. Review basis:
 `core/src/structural.rs` at core revision `5ebe17c6065241195c156aab072721b0bb38b162`
 (byte-identical at `321e0fc6511b4dde4ea1b906efc69689e8e8dbda` and at draft revisions
-`613d6707c18c` and `c4c600bc848f`). The full differential was additionally re-run
+`613d6707c18c` and `c4c600bc848f`; both are pre-rewrite draft revisions — the same changes publish as `9f0f6efbd585` and `4c7f4bd326e9`). The full differential was additionally re-run
 against a scratch runner built on `c4c600bc848f` with identical results (0
 disagreements). One toolchain fact surfaced by that re-run and is recorded here rather
 than papered over: the pinned runner revision does not compile unmodified against core
 drafts at or after `13bf412`, which renamed `ParserConflict::participant_count`; the
 scratch build needed a one-field shim in the runner's conflict-diagnostic report (a code
 path this description's conflict-free grammar never reaches). The drift is pre-existing
-and reported separately — updating `tools/pyglot-pin.json` is out of scope for this
-description.
+and reported separately; the revision-compatibility facts it surfaced are carried in
+`tools/pyglot-pin.json`.
 
 License: MIT OR Apache-2.0 (repository licenses apply).
+
+**Combined adoption (2026-12-13).** The description was migrated to the
+combined concise source `language.pyglot` — compact variant with bare-literal
+parentheses, derived from the concise-migration package candidate with the
+split pair's semantic commentary merged in and the candidate's provenance
+header comments stripped — and the split pair was retired in the same change.
+Verified on core `dcb2492c5010ce1499e8e94865930525215a052d` through a
+`pyglot-lab` built from pyglot-examples `394628dafd23963fc33819a020deb93c604a05a3`
+(the combined-support runner revision): native corpus 31/31 and resource-policy
+4/4; token evidence field-equal to the split baseline under the declared
+`LPAREN → "("`, `RPAREN → ")"` mapping — 152 token observations and 31 stop
+records, 85 paren-terminal tokens remapped; the four-way differential unchanged
+(0 disagreements, fixture table plus the 300-input seeded sample). The core
+revision is published on the core development branch — the collection pin's
+core field now names it — while the combined-support runner revision is not yet
+published, which is why the pin's runner field still names the pre-combined
+runner (`tools/pyglot-pin.json`, `core.transitional_note`).
 
 ## Status
 
@@ -222,5 +317,11 @@ four-way independent comparison, but not yet consumed outside this repository.
 Planned consumption: the pyglot-examples query-file source adapter and recipe runner
 loading this description through the collection checkout override; CLI named-language
 resolution once language-source resolution lands. Promotion beyond candidate is a
-separate decision; updating `tools/pyglot-pin.json` is explicitly out of scope for this
-description.
+separate decision; the remaining pin work — the runner field, which must move to
+a *published* combined-support revision — is the maintainer's, not this
+description's. One consumer-visible dependency follows from the combined form:
+the corpus manifests name the combined entry, which the pre-combined runner
+revision named by `tools/pyglot-pin.json` cannot load — the CI corpus step for
+this description runs once the maintainer bumps the pin's runner field to a
+*published* combined-support revision (the locally verified revision is
+recorded in Provenance; pinning an unpublished one is not an option).

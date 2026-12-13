@@ -15,8 +15,9 @@ so the model describes all recorded revisions.
 The model is deliberately independent of the Pyglot runtime: it re-implements
 the compiler's character-level scanning and parsing rules from the reviewed
 source, and the token-class ``candidate`` side re-implements the authored
-grammar.pyglot/lexer.lex partition. Agreement between the two sides is
-evidence about the description, not about either implementation being "the"
+lexical partition of the combined description (language.pyglot). Agreement
+between the two sides is evidence about the description, not about either
+implementation being "the"
 compiler. The existing compiler remains a syntax oracle for the description,
 never an oracle for its own correctness; the corpus fixtures carry
 independently reviewed verdicts.
@@ -156,8 +157,8 @@ RULES = [
     ("WS", "[" + re.escape(WS) + "]+"),
 ]
 RULES = [(k, re.compile(v)) for k, v in RULES]
-# Equal-length ties are ordered pairwise, exactly as the lexer.lex dominance
-# block does; no transitive reliance.
+# Equal-length ties are ordered pairwise, exactly as the combined description's
+# dominance block does; no transitive reliance.
 DOMINANCE = {("FIELD_WORD", "WORD"), ("EMPTY_CATEGORY", "WORD"), ("EMPTY_CATEGORY", "FIELD_WORD")}
 
 
@@ -182,7 +183,7 @@ def scan(s: str):
 
 
 def candidate(s: str):
-    """Token-class model of grammar.pyglot + lexer.lex.
+    """Token-class model of the combined description (language.pyglot).
 
     Same return shape as ``strict``; ``None`` on rejection (syntax error or
     host resource policy).

@@ -1,0 +1,108 @@
+# The strict structural-query syntax of the Pyglot core query compiler
+# (compile_query in core/src/structural.rs): an S-expression pattern language
+# over node kinds, with optional authored-field constraints and captures.
+#
+# Status: this description is a conformance comparator for that syntax, not a
+# second authoritative compiler. Schema resolution, matching and capture
+# binding are host behaviour and are deliberately not described here.
+#
+# Resource policy is NOT grammar: the host enforces a 16,384 UTF-8 byte bound
+# and a 128-pattern nesting bound on compiled queries. Recognition from this
+# grammar is unbounded — it accepts arbitrarily large and deeply nested
+# patterns — so no fixture may claim the grammar itself rejects an oversized
+# input. The four boundary cases live in the resource-policy fixture group
+# (resource-policy.json), which asserts grammar acceptance; the host-policy
+# verdicts are asserted by scripts/check_pyglot_query_oracle.py.
+#
+# This is one combined concise source: a `lexer` section and a `parser`
+# section, compiled through the combined source front end into the same
+# scanner plan and parser plan the former split pair (grammar.pyglot +
+# lexer.lex) produced. That pair emitted the named terminals LPAREN and
+# RPAREN; the concise form authors the two parentheses as bare literal rules,
+# so those two terminal identities are deliberately `"("` and `")"`. The
+# declared old-to-new terminal identity mapping is LPAREN → "(", RPAREN → ")",
+# everything else identity; the corpus and the token evidence are equal under
+# exactly that mapping (see README.md, "Combined concise adoption").
+
+lexer
+
+# Lexical partition: let N be the alphabet of scalars excluding whitespace,
+# '(' , ')' and '@'. Then W = N+ (any name), F = N+ ":" (field-token shape)
+# and C = {"terminal:", "component:"} (the two empty categories), with
+# C ⊂ F ⊂ W. Longest match picks the whole word (so 'terminal:STRING' is one
+# WORD and 'component::' is one FIELD_WORD), and the dominance block below
+# resolves equal-length overlaps only.
+#
+# '#' is an ordinary name character here, not a comment: the raw syntax has no
+# comment form. A consumer that reads queries from files may define its own
+# line-comment stripping as an adapter concern (the runner's --query-file path
+# does exactly that); that adapter is outside this description, and inline
+# --query inputs are never comment-stripped.
+#
+# Bare literal rules: each of the two lines below is an anonymous lexical rule
+# whose emitted terminal identity and authored rule name are the literal
+# itself — the concise replacement for the pair's `LPAREN = "(" -> LPAREN`
+# (declared mapping in the header comment).
+"("
+")"
+# N = alphabet \ (White_Space ∪ { '(' , ')' , '@' }). The negated class is
+# fully native: numeric escapes in native classes (core revisions from
+# 4c7f4bd326e9 on) removed the need for the raw-regex complement the split
+# lexer needed, and NAME_CHAR is shared by the three word rules without a
+# whole-rule-regex boundary (a raw regex could not have been used inside a
+# fragment at all).
+fragment NAME_CHAR = [^\x09-\x0D \x20 \x85 \xA0 \u{1680} \u{2000}-\u{200A} \u{2028} \u{2029} \u{202F} \u{205F} \u{3000} "(" ")" "@"]
+WORD = NAME_CHAR+
+FIELD_WORD = NAME_CHAR+ ":"
+# Native alternation of the two empty categories. A lone 'terminal:' ties with
+# FIELD_WORD/WORD at length 9 and is resolved into EMPTY_CATEGORY by the
+# dominance block below; 'terminal:STRING' is longer and stays one WORD.
+EMPTY_CATEGORY = "terminal:" | "component:"
+# A capture is '@' immediately followed by a nonempty name: no whitespace is
+# allowed between '@' and its name, so a separated '@ name' matches no rule
+# here and fails lexically (the core compiler rejects the same input with a
+# parse-stage message; both reject).
+CAPTURE = "@" NAME_CHAR+
+# Trivia is the Unicode White_Space set, enumerated scalar by scalar exactly
+# where Rust's char::is_whitespace — the modelled compiler's \s class — has
+# its members: nothing below U+0009, nothing between U+000E and U+001F,
+# nothing above U+3000. NBSP (U+00A0) is trivia between tokens while U+001C
+# is not whitespace and is name material; the nbsp-trivia and
+# control-scalar-in-name fixtures pin both sides of this boundary.
+WHITESPACE = [\x09-\x0D \x20 \x85 \xA0 \u{1680} \u{2000}-\u{200A} \u{2028} \u{2029} \u{202F} \u{205F} \u{3000}]+ -> skip
+
+# The dominance block is written pairwise — FIELD_WORD > WORD,
+# EMPTY_CATEGORY > WORD, EMPTY_CATEGORY > FIELD_WORD — rather than relying on
+# transitivity: every pair of rules that can match the same input at the same
+# length is ordered explicitly, so arbitration never depends on a dominance
+# chain inferred through a third rule. It resolves equal-length overlaps only;
+# longest match still decides every unequal-length overlap.
+FIELD_WORD > WORD
+EMPTY_CATEGORY > WORD
+EMPTY_CATEGORY > FIELD_WORD
+
+parser
+
+axiom Query
+
+# Exactly one root pattern; trailing input after it is not part of the language.
+Query = Pattern
+# A pattern is a head, an ordered subsequence of child patterns, and an
+# optional capture. The capture must be the immediately following token:
+# whitespace between the closing ')' and '@' is trivia, but a capture name is
+# name material, so '@ name' (whitespace after '@') is not a capture.
+Pattern = "(" Head Child* ")" CAPTURE?
+# A head accepts exactly W \ C: any name except the two empty categories.
+# 'terminal:' and 'component:' alone lex as EMPTY_CATEGORY and are rejected
+# here, while qualified heads such as 'terminal:STRING' are whole WORD tokens
+# (longest match) and accepted. '(component::)' is a FIELD_WORD head: the
+# category prefix 'component:' plus the nonempty remainder ':' is the name.
+# Names are not split on ':' globally and are not restricted to conventional
+# identifiers: ':' and '#' are ordinary name characters.
+Head = WORD | FIELD_WORD
+# A child is an optional field token followed by a nested pattern. The field
+# accepts exactly F: a token ending in ':' with a nonempty prefix. Both empty
+# categories are valid field tokens even though they are invalid heads, so
+# '(X terminal: (Y))' is a valid field constraint while '(terminal:)' is not.
+Child = Field? Pattern
+Field = FIELD_WORD | EMPTY_CATEGORY

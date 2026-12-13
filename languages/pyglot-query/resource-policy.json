@@ -1,6 +1,5 @@
 {
-  "grammar": "grammar.pyglot",
-  "lexer": "lexer.lex",
+  "language": "language.pyglot",
   "cases": [
     {
       "name": "nesting-depth-128",

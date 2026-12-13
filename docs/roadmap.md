@@ -53,6 +53,14 @@ Migration is verified, not assumed:
   roles or structural-query observations. The old profile is retained as a differential test input until
   migration is verified — not as a second maintained production description. Collection metadata and runner
   support are updated only after actual verification.
+* **pyglot-query is migrated and verified** (2026-12-13): the compact combined candidate is the production
+  description (`languages/pyglot-query/language.pyglot`), and the split pair was retired in the same change
+  after the corpus verdicts and the full token evidence proved field-equal under the *declared* mapping
+  (`LPAREN → "("`, `RPAREN → ")"`, everything else identity; 152 token observations and 31 scanner stop
+  records) and the four-way oracle differential stayed at 0 disagreements — the first adoption through the
+  gate above, so the declaration of a deliberate terminal identity change is now exercised end to end.
+  JSON, Lua and C# remain to migrate; they keep loading through the split form, which the runner continues
+  to support.
 
 ## Language and profile priorities
 

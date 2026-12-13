@@ -80,8 +80,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LANGUAGE_DIR = ROOT / "languages" / "pyglot-query"
-GRAMMAR = LANGUAGE_DIR / "grammar.pyglot"
-LEXER = LANGUAGE_DIR / "lexer.lex"
+# One combined concise description (a `lexer` section and a `parser` section in
+# one source); the corpus manifests name it directly, and the search path gets
+# the same bytes through the transport-level section split below.
+SOURCE = LANGUAGE_DIR / "language.pyglot"
 CORPUS = LANGUAGE_DIR / "corpus.json"
 RESOURCE_CORPUS = LANGUAGE_DIR / "resource-policy.json"
 
@@ -124,6 +126,40 @@ def find_lab(explicit: str | None) -> str:
     return candidate
 
 
+def split_sections(source: str) -> tuple[str, str]:
+    """Cut the combined description for the runner's split-file ``search`` transport.
+
+    The runner's search path still loads a grammar file and a lexer file (only the
+    corpus command takes a combined manifest), so feeding the adopted combined
+    description to ``compile_query`` needs a transport-level split at the file's own
+    top-level section markers — the same boundary the combined front end cuts, with
+    no re-authored rules on either side. One mechanical adaptation is required: the
+    combined front end resolves grammar references against the lexer section's
+    emitted identities, while the split grammar front end needs them *declared*, so
+    each non-fragment, non-skipped lexer rule name is re-declared as a ``terminal``
+    line — derivable from the lexer text itself, and quoted-literal rules such as
+    ``"("`` need no declaration because an inline literal carries its own terminal
+    identity. The oracle's independence is untouched: ``compile_query`` is still
+    core's, and the lexical rules and productions are carried verbatim.
+    """
+    lines = source.splitlines()
+    try:
+        lexer_at = lines.index("lexer")
+        parser_at = lines.index("parser", lexer_at + 1)
+    except ValueError:
+        raise SystemExit(f"{SOURCE}: no top-level `lexer`/`parser` section markers to split")
+    lexer_body = lines[lexer_at + 1:parser_at]
+    declarations = []
+    for line in lexer_body:
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#") or stripped.startswith("fragment"):
+            continue
+        if "-> skip" in stripped or stripped.startswith('"') or "=" not in stripped:
+            continue
+        declarations.append(f"terminal {stripped.split('=', 1)[0].strip()}")
+    return ("\n".join(lexer_body), "\n".join(declarations + [""] + lines[parser_at + 1:]))
+
+
 def run_lab(lab: str, arguments: list[str]) -> subprocess.CompletedProcess:
     return subprocess.run([lab, *arguments], capture_output=True, text=True)
 
@@ -143,16 +179,23 @@ def run_corpus_manifest(lab: str, manifest: Path) -> dict[str, dict]:
     return {row["name"]: row for row in payload["cases"]}
 
 
-def compile_query_verdict(lab: str, source: str, minimal_input: Path) -> tuple[bool, str]:
+def compile_query_verdict(lab: str, source: str, minimal_input: Path,
+                          split_pair: tuple[Path, Path]) -> tuple[bool, str]:
     """Drive core's compile_query through the runner's search path.
+
+    ``split_pair`` is (grammar path, lexer path): the adopted combined file's
+    section bodies cut for the split-file transport, written once into the run's
+    temporary directory (the search command's file transport predates combined
+    manifests; see ``split_sections``).
 
     Returns (accepted, detail). ``accepted`` is the compile_query verdict;
     a ``query_schema`` error means compile_query accepted and schema
     preparation rejected, which still counts as a syntax acceptance.
     """
+    grammar_path, lexer_path = split_pair
     result = run_lab(
         lab,
-        ["search", "--grammar", str(GRAMMAR), "--lexer", str(LEXER),
+        ["search", "--grammar", str(grammar_path), "--lexer", str(lexer_path),
          "--query", source, "--input", str(minimal_input), "--format", "json"],
     )
     if result.returncode in (0, 1):
@@ -197,14 +240,12 @@ def build_sample_manifest(directory: Path, samples: list[tuple[str, str, bool]])
             case["failure_kind"] = PLACEHOLDER_FAILURE_KIND
         cases.append(case)
     manifest = {
-        "grammar": GRAMMAR.name,
-        "lexer": LEXER.name,
+        "language": SOURCE.name,
         "cases": cases,
     }
     # The runner resolves manifest references inside the manifest directory,
-    # so the description pair is copied into the temporary directory.
-    shutil.copyfile(GRAMMAR, directory / GRAMMAR.name)
-    shutil.copyfile(LEXER, directory / LEXER.name)
+    # so the combined description is copied into the temporary directory.
+    shutil.copyfile(SOURCE, directory / SOURCE.name)
     manifest_path = directory / "samples.json"
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
     return manifest_path
@@ -215,6 +256,7 @@ def sampled_differential(
     samples: list[tuple[str, str]],
     temporary: Path,
     problems: list[str],
+    split_pair: tuple[Path, Path],
 ) -> int:
     """Compare model, description and compile_query over sampled sources.
 
@@ -238,7 +280,7 @@ def sampled_differential(
     for name, source in samples:
         row = rows[name]
         description_accepted = bool(row["accepted"])
-        compiler_accepted, detail = compile_query_verdict(lab, source, temporary / "minimal.pgq")
+        compiler_accepted, detail = compile_query_verdict(lab, source, temporary / "minimal.pgq", split_pair)
         model_accepted = model_verdicts[name]
         if not (description_accepted == model_accepted == compiler_accepted):
             disagreements += 1
@@ -308,11 +350,19 @@ def main() -> int:
     try:
         minimal = temporary / "minimal.pgq"
         minimal.write_text(MINIMAL_INPUT, encoding="utf-8")
+        # One section split for the whole run: the search command's split-file
+        # transport, carrying the adopted combined description's own section bodies.
+        lexer_section, parser_section = split_sections(SOURCE.read_text(encoding="utf-8"))
+        split_lexer = temporary / "combined-lexer.lex"
+        split_grammar = temporary / "combined-grammar.pyglot"
+        split_lexer.write_text(lexer_section, encoding="utf-8")
+        split_grammar.write_text(parser_section, encoding="utf-8")
+        split_pair = (split_grammar, split_lexer)
         for case in corpus["cases"]:
             source = (LANGUAGE_DIR / case["input"]).read_text(encoding="utf-8")
             expected = bool(case["accepted"])
             model_accepted = model.strict(source) is not None
-            compiler_accepted, detail = compile_query_verdict(lab, source, minimal)
+            compiler_accepted, detail = compile_query_verdict(lab, source, minimal, split_pair)
             note = ""
             if model_accepted != expected:
                 problems.append(f"{case['name']}: reference model disagrees with the corpus expectation "
@@ -339,7 +389,7 @@ def main() -> int:
         for name, (expected_accepted, reason) in policy_expectations.items():
             source = (LANGUAGE_DIR / "fixtures" / "resource-policy" / f"{name}.pgq").read_text(encoding="utf-8")
             model_accepted = model.strict(source) is not None
-            compiler_accepted, detail = compile_query_verdict(lab, source, minimal)
+            compiler_accepted, detail = compile_query_verdict(lab, source, minimal, split_pair)
             grammar_accepted = bool(resource_rows[name]["accepted"])
             if not (grammar_accepted and model_accepted == expected_accepted == compiler_accepted):
                 problems.append(f"resource-policy/{name}: expected grammar-accept with model/compiler={expected_accepted}; "
@@ -352,7 +402,7 @@ def main() -> int:
 
         # --- 5. deterministic random subset (default run) ------------------
         subset = sweep_samples(args.subset) + generated_samples(args.subset)
-        subset_disagreements = sampled_differential(lab, subset, temporary, problems)
+        subset_disagreements = sampled_differential(lab, subset, temporary, problems, split_pair)
         print("-" * 96)
         print(f"{len(subset)} sampled inputs (seed-193 stream prefix, {args.subset} per family): "
               f"{subset_disagreements} disagreements")
@@ -369,7 +419,7 @@ def main() -> int:
             half = max(1, args.rust_samples // 2)
             full_sample = sweep_samples(half) + generated_samples(args.rust_samples - half)
             print(f"running Rust-side differential over {len(full_sample)} further samples ...")
-            full_disagreements = sampled_differential(lab, full_sample, temporary, problems)
+            full_disagreements = sampled_differential(lab, full_sample, temporary, problems, split_pair)
             print(f"{len(full_sample)} samples: {full_disagreements} disagreements")
     finally:
         if args.keep_temp:

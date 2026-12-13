@@ -9,14 +9,11 @@
   "subset_scope": "The complete *syntax* of the strict structural-query language accepted by the Pyglot core query compiler (compile_query in core/src/structural.rs): one root S-expression pattern, node-kind heads with optional terminal:/component: category prefixes, ordered immediate-child subsequences with optional field constraints, and adjacent @captures. Recognition only — schema resolution, matching semantics, capture binding and host resource policy (16,384 UTF-8 bytes per query; 128-pattern nesting depth) are host behaviour and are not part of this description.",
   "status": "candidate",
   "entry": {
-    "grammar": "grammar.pyglot",
-    "lexer": "lexer.lex"
+    "language": "language.pyglot"
   },
   "corpus": "corpus.json",
   "coverage": "README.md",
-  "required_capabilities": [
-    "lexer-source.raw-regex"
-  ],
+  "required_capabilities": [],
   "capability_evidence": [
     {
       "id": "policy.resource",
@@ -64,7 +61,7 @@
     "non-UTF-8 byte sequences: the runner consumes descriptions and inputs as UTF-8 text, so an encoding-validation policy is not part of this description"
   ],
   "provenance": {
-    "origin": "Authored candidate description from the pyglot-query language contribution package; reviewed against core/src/structural.rs (lex_query, take_name, parse_pattern, compile_query) at core revision 5ebe17c6065241195c156aab072721b0bb38b162. That file is byte-identical at the pinned runner's core revision 321e0fc6511b4dde4ea1b906efc69689e8e8dbda and at core draft revisions 613d6707c18c and c4c600bc848f (verified by diff), and the full differential was re-run against a scratch runner built on c4c600bc848f with identical results — so the description targets every recorded revision.",
+    "origin": "Authored candidate description from the pyglot-query language contribution package; reviewed against core/src/structural.rs (lex_query, take_name, parse_pattern, compile_query) at core revision 5ebe17c6065241195c156aab072721b0bb38b162. That file is byte-identical at the core revision resolved by the pinned pre-combined runner's Cargo.lock (321e0fc6511b4dde4ea1b906efc69689e8e8dbda) and at core draft revisions 613d6707c18c and c4c600bc848f (verified by diff), and the full differential was re-run against a scratch runner built on c4c600bc848f with identical results — so the description targets every recorded revision.",
     "fixture_seeds": "The contribution's 35 fixed discriminating cases; every accepted/rejected verdict was independently re-reviewed against the description and the preserved reference model before being pinned (the package flags were not copied blindly). The four host-resource-boundary cases were split out of the conformance corpus into the resource-policy group so they cannot masquerade as grammar-rejection claims.",
     "spec_references": [
       "No external standard: the query language is defined by the core implementation itself",
@@ -72,7 +69,8 @@
     ],
     "third_party": "The grammar, lexer, all 35 fixture verdicts and the executable reference model derive from the pyglot-query language contribution package, contributed to this repository under its MIT OR Apache-2.0 dual license. No other third-party material.",
     "oracle_note": "The preserved reference model (oracle/query_reference_model.py) re-implements the compiler's character-level rules and this description's token partition independently of the runtime; it was reviewed against core revision 5ebe17c6065241195c156aab072721b0bb38b162 and describes all three recorded revisions identically. It decides acceptance and the raw pattern/capture/field tree only — never schema validity, matching semantics or capture binding — and scripts/check_pyglot_query_oracle.py additionally asserts the host resource-policy rejections with their policy messages.",
-    "adoption_note": "The candidate grammar and lexer were adopted unchanged in rules after native compilation and the full fixture differential confirmed them; only semantic commentary was added, and EMPTY_CATEGORY was rewritten in native notation (\"terminal\" | \"component\") \":\" — verified token-equivalent to the raw-regex original by identical token streams over the whole fixture corpus and a 22-input boundary battery."
+    "adoption_note": "The candidate grammar and lexer were adopted unchanged in rules after native compilation and the full fixture differential confirmed them; only semantic commentary was added, and EMPTY_CATEGORY was rewritten in native notation (\"terminal\" | \"component\") \":\" — verified token-equivalent to the raw-regex original by identical token streams over the whole fixture corpus and a 22-input boundary battery.",
+    "combined_adoption_note": "Migrated to one combined concise source (language.pyglot: a lexer section and a parser section) in the same change that retired the split pair (grammar.pyglot + lexer.lex). Derived from the compact combined candidate of the concise-migration package; same three direct dominance edges, same five grammar components, same target semantics (# and : ordinary name characters), no raw-regex rule left. The two parentheses are authored as bare literal rules, a deliberate terminal identity change: the declared old-to-new mapping is LPAREN → \"(\" , RPAREN → \")\" , everything else identity, and it is stated in the description header, this manifest and the README. Verification on core dcb2492c through a runner built from pyglot-examples draft 394628da: native corpus 31/31 and resource-policy 4/4 (rc 0); token evidence (--evidence tokens --format json) field-equal against the split baseline under the declared mapping across all 152 token observations (terminal AND authored-rule fields; 85 paren-terminal tokens remapped) and 31 scanner stop records; the four-way oracle differential unchanged (0 disagreements). The compatible candidate (identity-preserving LPAREN/RPAREN) is the equivalence-proof control, not a shipped file."
   },
   "license": "MIT OR Apache-2.0",
   "test_corpus": {

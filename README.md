@@ -19,7 +19,8 @@ path selects a working copy of a description without editing consumer configurat
 language-source resolution (explicit file, then project configuration, then user configuration, then the installed
 official collection) is being designed; until it lands, use explicit description paths.
 
-Each language directory is self-contained by design: the corpus manifest resolves its grammar, lexer and fixtures
+Each language directory is self-contained by design: the corpus manifest resolves its description — one
+combined `language` source, or a `grammar` + `lexer` pair — and its fixtures
 *inside its own directory*, so pointing a runner at `languages/json/corpus.json` is enough — nothing reaches outside
 the directory, and copying or vendoring one language directory keeps it working:
 
@@ -28,6 +29,7 @@ pyglot-lab corpus /path/to/pyglot-languages/languages/json/corpus.json
 pyglot-lab parse  /path/to/pyglot-languages/languages/json/grammar.pyglot \
                   --lexer /path/to/pyglot-languages/languages/json/lexer.lex \
                   --input /path/to/pyglot-languages/languages/json/fixtures/valid/object-basic.json
+pyglot-lab corpus /path/to/pyglot-languages/languages/pyglot-query/corpus.json   # combined entry
 ```
 
 A development override is the same command against a working checkout of the collection instead of a vendored or
@@ -35,8 +37,8 @@ installed copy; the consumer's own configuration is not edited and the tested so
 
 ## Repository layout
 
-- `languages/<language>/` — one directory per language (e.g. `languages/json/`), containing the Pyglot grammar and
-  lexer, the `language.json` manifest, the corpus manifest, the corpus fixtures and a coverage `README.md`. A versioned
+- `languages/<language>/` — one directory per language (e.g. `languages/json/`), containing the Pyglot
+  description (one combined `language` source, or a `grammar` + `lexer` pair), the `language.json` manifest, the corpus manifest, the corpus fixtures and a coverage `README.md`. A versioned
   or profiled variant gets its own directory (e.g. `languages/lua-5.4-expanded/`). See `docs/collection-policy.md`.
 - `docs/` — collection policy, metadata schema, classification, migration record and the roadmap, plus the
   capability vocabulary and the generated capability matrix.
@@ -89,11 +91,12 @@ differential requires the reference implementation to keep accepting every one o
 Recognition capability limits found while building these descriptions are recorded in the description that found them
 (the JSON, Lua and pyglot-query `Lexical capability gaps` sections) instead of being worked around silently — for example, Lua
 long-bracket delimiters need remembered state, and a bounded regex for them was measured rather than assumed: it merges
-two adjacent long strings into one token. The pyglot-query record is the mirror case: four of its five lexical rules
-must stay raw regex because the pinned runner revision's native notation cannot denote the Unicode White_Space
-complement the query syntax is built on (that revision's classes support no scalar escapes; property classes are
-absent from its notation and rejected inside negated classes where they exist — a version bound, since later core
-drafts added numeric escapes), and the manifest declares `lexer-source.raw-regex` so the dependency is visible.
+two adjacent long strings into one token. The pyglot-query record is the mirror case, and the first one closed: four of its
+five lexical rules had to stay raw regex only because the notation at authoring time could not denote the Unicode
+White_Space complement the query syntax is built on (no scalar escapes in native classes; property classes absent
+from the notation and rejected inside negated classes where they exist — a version bound, since later core
+revisions added numeric escapes). The combined concise re-authoring enumerates the set natively, so the query
+description carries no raw-regex rule and declares no `lexer-source.raw-regex` capability; JSON and Lua still do.
 
 [`consumers/lua-long-bracket/`](consumers/lua-long-bracket/README.md) turns that recorded gap into evidence about the
 boundary: with the delimiter count held in host state and the closer question still answered by the pinned generated
