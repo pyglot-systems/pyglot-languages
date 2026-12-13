@@ -1,0 +1,174 @@
+# Collection roadmap
+
+This records planned direction. It is not evidence and not a promise of implementation order; profiles progress
+independently. The authoring-surface sequencing gate below is a decided, user-mandated constraint; the rest is
+considered planning. What is *measured* for the profiles that exist today is the
+[capability matrix](capability-matrix.md); the capability requirements of profiles not yet in the collection are
+planning in [collection-policy.md](collection-policy.md) (`## Capability matrix` → *Planned profiles*). This
+roadmap references both as its evidence and requirements source rather than restating them.
+
+Two dimensions are planned together because they discriminate against each other: single-language profiles (each
+description recognises one language/version/profile) and pair workloads (a directed host→guest composition). A
+profile earns its place by discriminating construction strategies; a pair workload earns its place by exposing
+the boundary between a host and a guest it composes.
+
+## Authoring-surface sequencing gate
+
+The following sequencing decision is user-mandated and governs the order of every item below:
+
+> Before adding further production language descriptions, finish and validate the selected new authoring surface
+> and native lexical coverage; then migrate the existing language profiles (JSON, Lua, C#, Pyglot query
+> language) to the new concise form, and only then expand to Typst, Markdown, HTML, Python, Go and others. No
+> broad old-syntax expansion, but allow independent oracle/fixture research and focused source-syntax
+> requirements witnesses while authoring work proceeds. Do not discard current query work or insist on a
+> universal lexer architecture as a prerequisite to adopting working new syntax. Complete/reconcile in-flight
+> work, not a second implementation. The gate is mature enough for real authored descriptions, not all future
+> language features.
+
+In-flight work — including the query-language description already in review — is completed and reconciled, not
+restarted. Independent oracle work, fixture research and concrete capability witnesses are not gated and continue
+in parallel; only new production descriptions wait for the gate and the migration below.
+
+## Migration of existing profiles
+
+The gate requires migrating the existing profiles (JSON, Lua, C#, pyglot-query) to the new concise authoring form
+before new language descriptions are added. Migration is verified, not assumed:
+
+* Two uncompiled JSON candidates exist. The **compatible** candidate combines lexer and parser in one source,
+  preserves the existing emitted terminal identities (`LBRACE`, `RBRACE`, …) and component boundaries (`Member`,
+  `Members`), and uses a native string class that excludes raw C0, quote and reverse solidus and admits
+  precisely the standard single-character escapes plus four hex digits after a literal backslash-u. The **compact** candidate uses
+  literal shorthand and deliberately remaps nine terminals to literal identities (`{`, `}`, `[`, `]`, `,`, `:`,
+  `true`, `false`, `null`) while keeping `Member`/`Members` named, because inlining them would change query and
+  role observations.
+* Acceptance for any migration is exact accepting-rule-set equivalence by rule identity (or an explicitly
+  declared one-to-one mapping for the compact candidate), plus full token sequence/lexeme/span/skip/EOF/error
+  spans, parse verdicts, roles/structural-query fixtures and typed diagnostics. Equality of parse verdicts alone
+  is not success, and canonical grammar bytes may differ when terminal identities deliberately change.
+* Spelling-only migration is distinguished from changes to terminal identities, component structure, authored
+  roles or structural-query observations. The old profile is retained as a differential test input until
+  migration is verified — not as a second maintained production description. Collection metadata and runner
+  support are updated only after actual verification.
+
+## Language and profile priorities
+
+New language descriptions are gated by the sequencing decision above: the new concise syntax is the normal
+starting point, so none is written in the obsolete form, and each is added after the existing profiles are
+migrated. In priority order — each profile's discriminating capability requirement is in
+[collection-policy.md](collection-policy.md) → *Planned profiles*, and the measured status of current profiles is
+the [capability matrix](capability-matrix.md):
+
+1. **Typst** — the first new profile with a real local consumer, and the clearest intrinsic-nesting witness.
+2. **Markdown**, then **HTML** — staged host profiles with explicit region boundaries (HTML per its section
+   below, never as XML).
+3. **Python** and **Go** — layout and automatic semicolon insertion as virtual-token policies.
+4. **Rust**, **JavaScript**, **TOML** and later — remembered bounded delimiters; parser-selected lexical goals
+   and template literals; a low-complexity parallel consumer for the acquisition interface.
+
+Closing the observed gaps already recorded for JSON, Lua and C# is preferred over replacing those descriptions,
+and proceeds alongside migration rather than after it. SQL is planned as one pinned dialect with a syntax-only
+oracle. New infrastructure is never a prerequisite for any profile.
+
+## HTML as a language workload
+
+HTML belongs on the roadmap, but it must not be described as "a slightly different XML grammar." Four distinct
+levels are kept apart:
+
+1. **Source-level markup recognition** — a clearly scoped profile over explicit tags, quoted/unquoted
+   attributes, comments and raw/script data, with embedded-region boundaries.
+2. **HTML5 tokenization** — data/tag/attribute, RCDATA, RAWTEXT and script-data contexts, character references,
+   malformed input and optional end tags; token acceptance is its own task.
+3. **Recovered tree construction** — tree-construction insertion modes and DOM recovery; token acceptance and DOM
+   recovery are distinct tasks.
+4. **Conformance diagnostics** — distinguished from recovered DOM shape.
+
+The initial useful profile is level 1: clearly scoped source markup plus embedded region boundaries. Token and
+region observations are compared against a pinned HTML5 tokenizer/tree-builder (html5lib) and HTML5lib test data;
+a successful HTML parse is never treated as proof of valid HTML. A separate well-formed-XML profile tests a
+different semantic boundary (matching arbitrary element names); XML is never silently substituted for HTML.
+
+## Pair workloads
+
+A pair workload composes a **host** language and a **guest** language in one directed relationship (host →
+guest), not a Cartesian product of every host with every guest. The host owns region discovery; the guest
+validates its own syntax inside the region the host delimits. Each workload is a complementary discriminator: it
+exercises a host's region authority and a guest's recognition together, which no single-language profile does.
+
+These workloads instantiate the composition mechanisms already canonical for this project — **static
+composition** (grammar categories combine before construction), **runtime delegation** (a guest plan is invoked
+with an entry and boundary contract and the host resumes) and **post-parse injection** (an optional analysis
+attaches to an already-identified region). The arithmetic/boolean slot is static composition; the tagged-template
+SQL holes are runtime delegation; the fenced and injected-region workloads are post-parse injection. Typst's
+markup↔code↔math recursion is intrinsic syntax nesting, not a host→guest composition, and is listed separately.
+
+| Workload | Mechanism and discriminator | Oracle direction |
+|---|---|---|
+| Markdown → JSON | host-owned fence; a valid host with invalid injected JSON; an unknown language label stays opaque; an indented fence removes bytes | pinned CommonMark implementation and a JSON oracle, independently |
+| Markdown → C# | same host and region extractor, an independently selected guest entry (expression, statement, member or compilation unit by explicit policy) | CommonMark + a pinned Roslyn syntax channel with a matching entry |
+| Markdown → Typst | the guest itself contains markup/code/math contexts; offset composition and nested diagnostics | CommonMark + pinned typst-syntax |
+| Typst markup ↔ code ↔ math | intrinsic recursive syntax; an embedded expression ends implicitly and its closer restores the enclosing context | typst-syntax tree kinds and spans, not document evaluation |
+| Typst raw → C# or JSON | optional raw-code injection, distinct from the intrinsic code/math modes | typst-syntax + an independently pinned guest |
+| HTML → JavaScript and CSS | the host tokenizer's raw-text/script-data rules delimit the region even when the guest sees the delimiter inside quoted text | a pinned HTML5 tokenizer/tree-builder (html5lib) + JS/CSS syntax oracles; the HTML profile is specified |
+| JavaScript template → SQL | an explicit tag/policy selects SQL and the holes are guest parameters, not string concatenation; cooked and raw mappings differ | a JS parser + a specified SQL dialect parser on the declared hole model |
+| Python → regular expressions | explicit injection on a designated literal/argument; Python escape decoding changes byte coordinates; not intrinsic to the Python grammar | Python ast/tokenize + a chosen regex dialect |
+| C# → JSON | explicit raw-string/annotation-based injection; indentation and quote counts, decoded source correspondence | Roslyn + a JSON syntax oracle |
+| arithmetic/boolean DSLs → host expression slot | static composition: imported categories participate in host syntax, same-spelling terminals keep distinct identities | a whole explicitly expanded grammar reference + an independent tiny semantic evaluator |
+
+### Start order
+
+Begin with **Markdown → JSON** and **Markdown → C#** through **one region-extraction interface with two guest
+plans**, then **nested Typst**, then the **HTML delimiter-authority** counterexample. The small arithmetic/boolean
+and SQL-like examples are retained as static-composition and delegation controls before full Markdown/C#. Pair
+workloads are independent oracle/fixture research and are not gated by the authoring-surface decision; they do
+not require native host or guest descriptions first. A clearly named **fence-only** Markdown profile can be
+tested without waiting for full Markdown, but a fence-only profile must not claim full CommonMark: fence
+character, fence length, indentation and the unclosed-fence policy are all load-bearing under CommonMark, and a
+fence-only subset covers none of the surrounding block structure.
+
+Pair integration fixtures **reference the existing pinned descriptions, never copies of a guest grammar**, so a
+pair cannot drift from the description it composes. The collection owner for a reusable pair profile — a
+`compositions/<host>-<guest>/` directory, or the existing `consumers/` owner when it is only a demonstrator — is
+**deferred until there is actual use**; no empty directory and no speculative manifest schema is created before
+the first two pairs exist.
+
+The composition work's executed fixture checks (nine CommonMark-mode Markdown cases through markdown-it-py with
+JSON guest syntax, and four simple HTML script-state region cases through Python HTMLParser and lxml with
+independent Node JS syntax checking) are narrow host/guest region checks. They are not native composition
+evidence and not WHATWG HTML5 conformance evidence; their C# and Typst guest examples are region-discovery only.
+The real HTML profile must compare against a pinned HTML5 tokenizer/tree-builder and HTML5lib test data, as
+above.
+
+### Correspondence requirements
+
+Pair work keeps three observations separate — host region extraction, guest recognition with a selected entry,
+and source correspondence with resumption — and must respect these distinctions:
+
+* **Host region extraction.** The host owns region discovery. A generic guest string scanner does not terminate
+  or extend a host-defined raw-text region (an HTML `<script>`, a Markdown fence); the host owns the close, and a
+  four-backtick opener is not closed by three backticks.
+* **Guest recognition with a selected entry.** The guest validates with an explicitly selected entry (expression,
+  statement, member or compilation unit by policy), not an accidental one. In a tagged-template-style injection,
+  `${...}`-like holes are guest parameters passed through the declared model, never interpolated by arbitrary
+  string concatenation. An unknown language label leaves opaque content intact; the label is metadata resolved
+  through an explicit mapping, not necessarily a registered grammar identity.
+* **Source correspondence and resumption.** A region copied from the host maps byte-for-byte to the guest; the
+  correspondence is exact for copied bytes, and an enclosing bounding span is not a substitute for membership.
+  Decoded escapes and synthetic placeholder bytes are not copied bytes; they carry their own correspondence and
+  never inherit the copy-only guarantee. Host syntax, the region-discovery result, the guest's validation status
+  and tooling diagnostics are reported separately: a guest error inside a valid host region is not a host
+  failure, and host resumption is required alongside guest validation (no blanket skip that would pass negative
+  cases).
+
+## Public references
+
+- Typst markup/code/math contexts, embedded expressions and raw blocks:
+  <https://typst.app/docs/reference/syntax/>, <https://typst.app/docs/reference/scripting/>,
+  <https://typst.app/docs/reference/text/raw/>.
+- CommonMark fenced code blocks (fence length, indentation, unclosed-region policy):
+  <https://spec.commonmark.org/0.31.2/#fenced-code-blocks>.
+- HTML5 parsing states, including the script-data state and its end-tag, escaped and double-escaped forms:
+  <https://html.spec.whatwg.org/multipage/parsing.html#script-data-state>,
+  <https://html.spec.whatwg.org/multipage/syntax.html>.
+
+The HTML and tagged-template workloads above are candidate witnesses; their conformance is verified against the
+exact selected specification and oracle before any claim is made. This roadmap makes no novelty claim.

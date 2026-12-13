@@ -38,8 +38,8 @@ installed copy; the consumer's own configuration is not edited and the tested so
 - `languages/<language>/` — one directory per language (e.g. `languages/json/`), containing the Pyglot grammar and
   lexer, the `language.json` manifest, the corpus manifest, the corpus fixtures and a coverage `README.md`. A versioned
   or profiled variant gets its own directory (e.g. `languages/lua-5.4-expanded/`). See `docs/collection-policy.md`.
-- `docs/` — collection policy, metadata schema, classification and migration record, plus the capability vocabulary
-  and the generated capability matrix.
+- `docs/` — collection policy, metadata schema, classification, migration record and the roadmap, plus the
+  capability vocabulary and the generated capability matrix.
 - `scripts/` — collection validation, capability-matrix generation and oracle-differential tooling (stdlib Python; no
   build step).
 - `tools/` — `pyglot-pin.json`, the canonical declaration of the Pyglot and runner revisions the corpora are verified
@@ -120,6 +120,14 @@ and stateful acquisition, virtual-token acquisition, parser-selected lexical goa
 semantic validation, resource policy and source fidelity stay separate claims. The matrix records what is *measured*
 for the current profiles; the capability requirements of planned profiles are planning in
 [`docs/collection-policy.md`](docs/collection-policy.md), not yet evidence.
+
+## Roadmap
+
+[`docs/roadmap.md`](docs/roadmap.md) records the planned direction: language/profile priorities and pair
+(host→guest composition) workloads as a complementary dimension. It is planning, not evidence and not a promise
+of implementation order — profiles progress independently. The measured capabilities of the current descriptions
+are the capability matrix above; the capability requirements of planned profiles are in
+[`docs/collection-policy.md`](docs/collection-policy.md).
 
 ## License
 

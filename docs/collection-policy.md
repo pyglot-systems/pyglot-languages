@@ -14,6 +14,26 @@ Descriptions that stay with their current owners and are never migrated here:
 - algorithmic fixtures, conflict witnesses and minimality corpora used by parser research;
 - research-specific or experimental descriptions that exist to test a construction property.
 
+## Language selection
+
+Languages and profiles are chosen and maintained along two axes, and neither axis alone is a sufficient
+criterion:
+
+* **practical usefulness** — actual users, tooling, parsing, querying and transformation. At least one consumer
+  outside the grammar's origin must need the description; this is the same gate `Classification before migration`
+  below applies to a candidate.
+* **technical discrimination** — a workload that exposes distinct language-engine requirements, correctness
+  limitations or performance characteristics, so the description separates construction strategies instead of
+  restating syntax the collection already covers.
+
+Neither popularity nor difficulty on its own selects a language: a widely used language that only re-states
+covered syntax adds little, and a hard one with no consumer and nothing to discriminate is research material,
+not collection material. A small coherent profile with real consumers and independent syntax evidence is
+preferable to many shallow descriptions. Profiles progress independently and a roadmap is not a promise of
+implementation order: `docs/roadmap.md` records the priorities and pair workloads as planning, and the
+capability requirements of profiles not yet in the collection live in `## Capability matrix` below, visibly
+separate from measured evidence.
+
 ## Classification before migration
 
 A candidate is reusable only if all of the following hold: it targets a real language (or a clearly named standard
