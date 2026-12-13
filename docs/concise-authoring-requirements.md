@@ -4,7 +4,10 @@ Status: **requirements witness**, not a design document and not a tracking frame
 [roadmap's migration mandate](roadmap.md#migration-of-existing-profiles) imposes on a future *concise authoring
 form* before the existing four descriptions (JSON, Lua, C#, Pyglot query language) can be migrated to it. The
 **syntax design belongs to the Pyglot core repository**; this document states requirements only and proposes no
-grammar or lexical syntax.
+grammar or lexical syntax. The migration this witness gated is **complete** (2026-12-13): all four descriptions are
+combined concise sources and the collection's raw-rule census is zero, so this document stands as the acceptance-spec
+snapshot of what the concise form had to cover and the record of which gaps actually blocked — the M2 status note
+below tracks what closed.
 
 Counts and examples are a snapshot taken at the migration base revision `e2440de9` over
 `languages/*/grammar.pyglot` and `languages/*/lexer.lex`, comment lines excluded. They are an inventory, not a
@@ -17,7 +20,8 @@ no JSON-encoded grammar to translate. The pending migration is therefore a *spel
 native form to a more concise native form, whose acceptance rule (roadmap, *Migration of existing profiles*) is
 exact accepting-rule-set equivalence by rule identity plus token/span/role parity. The census below is the
 acceptance spec: every construct a description actually uses is a construct the concise form must be able to
-express, and the gap section is the part of that surface the pinned core does not yet back natively.
+express, and the gap section is the part of that surface the pinned core did not *then* back natively — the M2
+status note records what closed.
 
 ## Construct census (the surface any concise form must express)
 
@@ -108,23 +112,26 @@ concise rewrite that removes or hides the hatch while these gaps stay open makes
 un-migratable and is a regression against the current native form. This witness does not decide which; it names
 the constraint so the decision is made in core, where the lexical frontend lives.
 
-**Status at the current pin (2026-12-13) — the snapshot above is frozen, the gaps are not.** The counts and the
-`Rules it currently forces raw` column stay as authored above, per the snapshot note at the top of this document.
-Since it was written, two of the four descriptions have migrated and neither keeps a raw rule: pyglot-query (four raw
-rules → zero, enumerating White_Space natively) and JSON (one raw rule → zero: `STRING` now bounds its C0 range with
-`\x00`/`\x1F` class members and states the escape cardinality with `HEX{4}`). G1 and G2 are therefore closed at the
-pinned core revision — `78c5f7a1d191` added `\xNN`/`\u{…}` scalar members to native classes, `9dba7d00b0a0` added
-`{m}`, `{m,n}` and `{m,}`, and `52b3ff89bd2c` keeps executable witnesses for the shapes the raw-regex consumers'
-comments claimed they needed — which is M2's second branch discharged for those two descriptions. What the snapshot's
-15 raw rules leave standing now is **9 — all of them C#** (measured against the tree, not against this table). Lua's
-last one, `STRING`, went native in the same change that folded its split pair into
-`languages/lua-5.4-expanded/language.pyglot`, on exactly the two capabilities closed above: its `\z` run names `\v`
-and `\f` as class members, and its escape bodies are `DIGIT{1,3}` and `HEXDIGIT{2}` — M2's second branch discharged
-for a third description, with no new core machinery. C# is therefore the only migration still carrying raw rules, and
-its own gap table cites capabilities from the same set that has since landed, so that migration must re-measure its
-rules at the pinned revision instead of inheriting the authoring-time refusals recorded above. The one sub-gap this
-document does *not* see closed anywhere is a property member inside a *negated* class, still recorded as gated in
-`languages/pyglot-query/README.md`.
+**Status at the current pin (2026-12-13) — the snapshot above is frozen, the gaps are not, and the census is
+zero.** The counts and the `Rules it currently forces raw` column stay as authored above, per the snapshot note at
+the top of this document. Since it was written, all four descriptions have migrated and none keeps a raw rule:
+pyglot-query (four raw rules → zero, enumerating White_Space natively), JSON (one raw rule → zero: `STRING` now
+bounds its C0 range with `\x00`/`\x1F` class members and states the escape cardinality with `HEX{4}`), Lua (its
+`STRING` went native in the same change that folded its split pair into
+`languages/lua-5.4-expanded/language.pyglot`: `\v` and `\f` class members in the `\z` run, `DIGIT{1,3}` and
+`HEXDIGIT{2}` escape bodies). G1 and G2 are therefore closed at the pinned core revision — `78c5f7a1d191` added
+`\xNN`/`\u{…}` scalar members to native classes, `9dba7d00b0a0` added `{m}`, `{m,n}` and `{m,}`, and `52b3ff89bd2c`
+keeps executable witnesses for the shapes the raw-regex consumers' comments claimed they needed. C# closed the
+census: its nine rules — 9 of the snapshot's 15 — were *re-measured* at the pinned core rather than trusting the
+authoring-time refusals above, and all nine spelled natively (`\p{L}`, `\p{Nl}`, `\p{Nd}`, `\p{Pc}`, `\p{Mn}`,
+`\p{Mc}`, `\p{Cf}` identifier classes; `\u{85}`, `\u{2028}`, `\u{2029}` trivia scalars; a `\p{Zs}` whitespace
+class; `{1,4}`, `{4}`, `{8}` escape counts), with token evidence byte-identical to the retired split pair's
+baseline at both verified core revisions. **The collection's raw-rule census is zero** and `lexer-source.raw-regex`
+is declared nowhere in it: M2's second branch is discharged for every description, and the hatch stands in core as
+a schema affordance that nothing in this collection currently uses. The one sub-gap this document does *not* see
+closed anywhere is a property member inside a *negated* class (`[^ \p{…}]`), still recorded as gated in
+`languages/pyglot-query/README.md`; no migration needed it — every migrated trivia rule spells as a positive class
+union instead of a complement.
 
 **M3 — A concise rewrite is spelling-only and must reproduce the census 1:1.** Per the roadmap acceptance rule, a
 concise form may change terminal spelling but must preserve terminal identities, component boundaries, dominance

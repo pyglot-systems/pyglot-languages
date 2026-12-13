@@ -26,11 +26,12 @@ the directory, and copying or vendoring one language directory keeps it working:
 
 ```sh
 pyglot-lab corpus /path/to/pyglot-languages/languages/json/corpus.json                    # combined entry
-pyglot-lab corpus /path/to/pyglot-languages/languages/pyglot-query/corpus.json             # combined entry
-pyglot-lab parse  /path/to/pyglot-languages/languages/csharp/grammar.pyglot \
-                  --lexer /path/to/pyglot-languages/languages/csharp/lexer.lex \
-                  --input /path/to/pyglot-languages/languages/csharp/fixtures/valid/digit-separators.cs
+pyglot-lab corpus /path/to/pyglot-languages/languages/csharp/corpus.json                  # combined entry
 ```
+
+All four shipped descriptions are combined-form now, so `corpus` is how a description is compiled and run; the
+runner's `check`, `scan` and `parse` verbs take split-form sources only — a grammar alone, a lexer alone, or a grammar
+with `--lexer` — and refuse a combined file, so those verbs apply to split pairs and to no shipped description.
 
 A development override is the same command against a working checkout of the collection instead of a vendored or
 installed copy; the consumer's own configuration is not edited and the tested source identity is the checkout path.
@@ -107,12 +108,16 @@ core revision this collection pins, so that description too carries no raw-regex
 `lexer-source.raw-regex` capability (its README records which core revisions closed which gap, and the corpus pins both
 sides of each boundary). Lua's single raw `STRING` rule closed the same way and on the same two constructs: its `\z` run
 names the vertical-tab and form-feed scalars with `\v` and `\f`, and its escape bodies state their cardinality as
-`DIGIT{1,3}` (`\ddd`) and `HEXDIGIT{2}` (`\xHH`). The description is one combined concise source now and the
-collection's raw-rule census is **nine, all of them C#** ([`docs/concise-authoring-requirements.md`](docs/concise-authoring-requirements.md)
-keeps that census). What C#'s nine rules need is re-measurement at the pinned revision rather than trust in their
-authoring-time gap table — core revision `52b3ff89bd2c` keeps executable witnesses for exactly the native shapes those
-tables claim were unavailable — which makes that last migration open work through the same gate, not work blocked on
-core.
+`DIGIT{1,3}` (`\ddd`) and `HEXDIGIT{2}` (`\xHH`). C#'s nine raw rules — the programmatic identifiers, the three literal
+rules, the two comment rules, `WHITESPACE`, and the two numeral rules — closed with their own combined concise
+adoption, and they were *re-measured* rather than trusted to their authoring-time gap table: the Unicode identifier
+categories (`\p{L}`, `\p{Nl}`, `\p{Nd}`, `\p{Pc}`, `\p{Mn}`, `\p{Mc}`, `\p{Cf}`), the trivia code points
+(`\u{85}`, `\u{2028}`, `\u{2029}`), the `\p{Zs}` whitespace class and the escape-body counts (`{1,4}`, `{4}`, `{8}`)
+are all native at the core this collection pins, and the adoption's token evidence is byte-identical to the retired
+raw pair's baseline at both verified core revisions. The collection's raw-rule census is therefore **zero** and
+`lexer-source.raw-regex` is declared nowhere in it ([`docs/concise-authoring-requirements.md`](docs/concise-authoring-requirements.md)
+keeps the pre-migration census as history). The whole-language migration that the concise form demanded is complete:
+every shipped description is one combined concise source.
 
 [`consumers/lua-long-bracket/`](consumers/lua-long-bracket/README.md) turns that recorded gap into evidence about the
 boundary: with the delimiter count held in host state and the closer question still answered by the pinned generated

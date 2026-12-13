@@ -75,7 +75,6 @@ Migration is verified, not assumed:
   profile and the two lexer-notation capabilities the rule used to lack are recorded as implemented in the capability
   matrix. The compact candidate stays the equivalence-proof control, not a shipped file: adopting its nine literal
   identities is a separate change that must first reconcile the consumers that select `LBRACE`-style names.
-  **C# remains to migrate**; it keeps loading through the split form, which the runner continues to support.
 * **Lua is migrated and verified** (2026-12-13): the identity-preserving combined source
   (`languages/lua-5.4-expanded/language.pyglot`) is the production description, derived directly from the retired pair
   — the migration package carried no Lua candidate — and the pair (`grammar.pyglot` + `lexer.lex`) was retired in the
@@ -92,6 +91,26 @@ Migration is verified, not assumed:
   migration and stay declared. The in-repo consumer `consumers/lua-long-bracket` was repointed to the combined source
   (it now widens the `LexicalSpec` the combined front end returns, so it cannot drift from the description whose gap it
   demonstrates) and passes 12/12 against the pinned core.
+* **C# is migrated and verified** (2026-12-13): the identity-preserving combined source
+  (`languages/csharp/language.pyglot`) is the production description, derived directly from the retired pair — the
+  migration carried no C# candidate — and the pair (`grammar.pyglot` + `lexer.lex`) was retired in the same change.
+  Corpus 31/31 and coverage-gaps 20/20 (both rc 0) with stdout byte-identical between the two spellings, and token
+  evidence *byte-equal* to the split baseline at **two** core revisions — the pinned one and the one the runner's
+  `Cargo.lock` resolves — across 1503 corpus token observations (3006 terminal/rule fields, 31 stop records) and 505
+  gap-manifest observations (1010 fields, 20 stop records); the declared mapping is identity on every terminal and on
+  every authored rule name, so nothing was remapped. The adoption elided the 130 redundant `-> SELF` arrows, kept the
+  load-bearing `VERBATIM_STRING → STRING` and the three `-> skip` dispositions, added seven fragments (which emit no
+  identity and no rule observation) and dropped 129 of the pair's 130 explicit terminal declarations, keeping only the
+  declared-but-never-emitted `VERBATIM_STRING` identity the grammar still references. The profile's nine raw rules —
+  the programmatic identifier, the three literals, the two comment rules, `WHITESPACE` and the two numerals — were
+  re-measured at the pinned core, not trusted to their authoring-time gap table, and all nine spelled natively: the
+  collection's raw-rule census drops to **zero** and `lexer-source.raw-regex` is now declared nowhere in it. The
+  Roslyn syntax-channel differential is unchanged by the migration (51 fixtures, 0 failures, report byte-identical to
+  the same script run on the parent revision's inputs), a committed seeded differential battery
+  (`languages/csharp/oracle/lexical-differential-probe.py`, 1117 boundary inputs × both lexer spellings × both core
+  revisions = 4468 scans) shows zero record differences, and the fixture corpus is bit-identical — the migration
+  touched no fixture and no expectation. **Migration of the four profiles is complete: every shipped description in
+  this collection is one combined concise source.**
 
 ## Language and profile priorities
 

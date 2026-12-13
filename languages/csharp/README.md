@@ -1,9 +1,9 @@
 # C# 12 — directive-free recognition subset
 
-A reusable description of **C# syntax** for the Pyglot generator: one authored grammar (`grammar.pyglot`), one authored
-lexical source (`lexer.lex`), and two runner manifests (`corpus.json`, `coverage-gaps.json`). It recognizes C# pinned to
-**language version 12.0** over **directive-free source** — the input is assumed to have had its conditional-compilation
-directives resolved already, and an unresolved `#` is a lexical failure here, not a silent skip.
+A reusable description of **C# syntax** for the Pyglot generator: one combined concise source (`language.pyglot`: a
+`lexer` section and a `parser` section), and two runner manifests (`corpus.json`, `coverage-gaps.json`). It recognizes
+C# pinned to **language version 12.0** over **directive-free source** — the input is assumed to have had its
+conditional-compilation directives resolved already, and an unresolved `#` is a lexical failure here, not a silent skip.
 
 Three outcomes are deliberately kept distinguishable, because collapsing them is how a description starts lying about its
 coverage:
@@ -20,29 +20,31 @@ Everything below runs against the pinned generator and runner named by [`tools/p
 (referred to as `pyglot-lab`):
 
 ```bash
-pyglot-lab check languages/csharp/grammar.pyglot --format json
-# {"mode":"check","ok":true,"parser":"ELR(1)","protocol":1}          exit 0
-
-pyglot-lab scan languages/csharp/lexer.lex --input languages/csharp/fixtures/valid/nested-generics.cs
-pyglot-lab parse languages/csharp/grammar.pyglot --lexer languages/csharp/lexer.lex \
-  --input languages/csharp/fixtures/unsupported/lambda.cs
-# {"kind":"unexpected_token", … ,"span":{"start":304,"end":306},"ok":false,"protocol":1}   exit 1
-
 pyglot-lab corpus languages/csharp/corpus.json           # 31 cases, one plan build for all of them
 pyglot-lab corpus languages/csharp/coverage-gaps.json    # 20 cases
+pyglot-lab corpus languages/csharp/corpus.json --evidence tokens --format json   # token evidence, see adoption section
 python3 scripts/validate_collection.py                   # collection contract
 python3 languages/csharp/oracle/run-oracle.sh BUILD_DIR FILE.cs CSharp12   # reference parser, see below
 ```
 
-The grammar is **deterministic**: `check` reports `ELR(1)` with zero conflicts. That is not a convenience — every
-restriction listed under *Known unsupported* below is a construct that *cost a conflict*, with the measured count recorded
-at the rule that had to give up the shape. The comments in `grammar.pyglot` are the ledger of those measurements; a reader
-who wants to restore a construct should read the count and the reason first, because the naive spelling is what was tried
-and refused.
+`pyglot-lab`'s `check`, `scan` and `parse` verbs take **split-form** sources — a grammar alone, a lexer alone, or a
+grammar with `--lexer` — and refuse a combined file at its `lexer` header, so this description has no combined-file
+invocation of them; the pinned runner offers no combined-form alternative. Compiling the combined source is exercised
+by `corpus`, where a generator conflict or plan-build error surfaces as case failures of kind `internal`, which never
+appear in either manifest. The ELR(1) determinism claim stays directly reproducible: recover the retired split grammar
+from an ancestor revision still carrying it (`jj file show -r yvuwyvmn languages/csharp/grammar.pyglot`) and `pyglot-lab check`
+that file — it reports `ELR(1)` parser generation ready with zero conflicts, and the combined file's `parser` section
+is that grammar byte for byte.
+
+The grammar is **deterministic**: the pinned generator builds its parser plan with zero conflicts. That is not a
+convenience — every restriction listed under *Known unsupported* below is a construct that *cost a conflict*, with the
+measured count recorded at the rule that had to give up the shape. The comments in `language.pyglot` are the ledger of
+those measurements; a reader who wants to restore a construct should read the count and the reason first, because the
+naive spelling is what was tried and refused.
 
 A consumer selecting a whole-language description reads `language.json` for identity (`csharp`, version `12.0`, profile
-`directive-free-syntax`), the entry pair, the required lexical capability and the declared unsupported behaviour. Nothing
-outside this directory is needed to consume it, which is why the reference-parser driver is inside it too.
+`directive-free-syntax`), the single combined entry and the declared unsupported behaviour. Nothing outside this
+directory is needed to consume it, which is why the reference-parser driver is inside it too.
 
 ## Covered constructs
 
@@ -99,28 +101,30 @@ could only assert the wrong thing:
 
 Two kinds, as in the other descriptions here.
 
-*Finite-expression gaps* — the rule is regular, the notation at the pinned revision cannot write it. Measured with the
-pinned scanner's own lexer-source reader, one probe rule per escape (`pyglot-lab scan PROBE.lex --input ANY`), so these are
-the errors the reader itself produces, not guesses from a manual:
+*Finite-expression gaps* — this profile was the collection's last user of the raw whole-rule regex route: nine rules
+(`IDENTIFIER`, `CHARACTER`, `STRING`, `VERBATIM_STRING`, `LINE_COMMENT`, `BLOCK_COMMENT`, `WHITESPACE`, `REAL`,
+`INTEGER`) shipped raw. Seven of them were *forced* by an older pinned revision's lexer-source reader, and the table
+below is what that reader itself produced at the time (one probe rule per escape, `pyglot-lab scan PROBE.lex --input
+ANY` — the reader's own errors, not guesses from a manual), with what the same notation does on the core this
+collection now pins:
 
-| Probe | Result at the pinned revision | Consequence here |
+| Probe | Result then (older pinned revision) | Result now (pinned core of `tools/pyglot-pin.json`) |
 |---|---|---|
-| `[\t]`, `[\n]`, `[\r]`, `["\t" "\n"]` | build | the only escapes the native notation can name in a class |
-| `[\a]`, `[\b]`, `[\f]`, `[\v]`, `[\0]` | `UnsupportedEscape('a')`, `('b')`, `('f')`, `('v')`, `('0')` | `STRING`, `CHARACTER`, `VERBATIM_STRING` stay raw |
-| `["\a"]`, `["\v"]`, `["\f"]` as quoted class members | `UnsupportedEscape` at the letter | a quoted class member is **narrower** than a bare one, and nothing in the shorthand row above warns an author writing a class: at this revision the quoted table is a subset of the bare one, and on a newer revision the bare table is reported to widen for `\v` and `\f` while the quoted members keep refusing them, so a class author cannot read one table across to the other |
-| `[\u0085]`, `["\u0085"]`, `"\u00e9"` | `UnsupportedEscape('u')` | no code-point escape in a class **or** a literal, so C#'s `\uXXXX`/`\UXXXXXXXX` cannot appear at all |
-| `[\p{Zs}]` | `UnsupportedEscape('p')` | no Unicode property class, so `IDENTIFIER`'s `L`/`Nl`/`Nd`/`Pc`/`Mn`/`Mc`/`Cf` categories and a `Zs` whitespace class cannot be written natively |
+| `[\t]`, `[\n]`, `[\r]`, `["\t" "\n"]` | build | build, unchanged |
+| `[\a]`, `[\b]`, `[\f]`, `[\v]`, `[\0]` | `UnsupportedEscape('a')`, `('b')`, `('f')`, `('v')`, `('0')` | the escape letters themselves appear as ordinary class members of `ESCAPE_BODY` and build; whether each shorthand still refuses what it refused is not re-probed |
+| `["\a"]`, `["\v"]`, `["\f"]` as quoted class members | `UnsupportedEscape` at the letter — a quoted class member was **narrower** than a bare one | not re-probed; the adoption needed only quoted ordinary scalars (`["+" "-"]`, `["*" "/"]`), which build |
+| `[\u0085]`, `["\u0085"]`, `"\u00e9"` | `UnsupportedEscape('u')` — no code-point escape at all | superseded: the trivia rules carry `\u{85}`, `\u{2028}`, `\u{2029}` natively |
+| `[\p{Zs}]` | `UnsupportedEscape('p')` — no property class | superseded: `WHITESPACE` uses a `\p{Zs}` class and `IDENTIFIER` uses `L`, `Nl`, `Nd`, `Pc`, `Mn`, `Mc`, `Cf` natively |
 
-Nine rules are raw whole-rule regexes — `IDENTIFIER`, `CHARACTER`, `STRING`, `VERBATIM_STRING`, `LINE_COMMENT`,
-`BLOCK_COMMENT`, `WHITESPACE`, `REAL`, `INTEGER` — which is why `language.json` declares `lexer-source.raw-regex`. Seven
-of them are *forced*: the two comment rules and `WHITESPACE` need the code points `\u0085`, `\u2028`, `\u2029` and, for
-`WHITESPACE`, `\v` and `\f` in a class and a `\p{Zs}` property class, and `IDENTIFIER` needs seven property classes; every
-one of those is a measured refusal above. The two numeral rules are **not** blocked by any measured refusal — a digit run
-is writable in the native route — and they use the raw route only so the whole numeral alternation is written in one
-notation; migrating `REAL` and `INTEGER` first is the sensible thing to try if a native spelling is wanted.
-The counts (`x{1,4}`, `u{4}`, `U{8}`) are *not* among the blockers: they are expressible in the raw route used here, and
-bounded repetition is native on the current core tip. What blocks a native spelling of the seven forced rules is the
-escape table and the property class.
+All nine rules are native expressions in the combined file's `lexer` section now, with seven named fragments
+carrying the shared digit, identifier and escape classes; `language.json` declares no lexical capability. The claim
+holding all of this together is measured, not asserted: the token evidence of both manifests is **byte-identical** to
+the retired raw pair's baseline at both verified core revisions — see *Combined concise adoption* for the
+reproduction commands. What remains in this group is a *value* boundary, not a notation gap: the scanner describes
+token shapes and decodes no value — no numeric value, no escape value — so an escape whose shape is accepted is
+accepted whatever it denotes. The one shape width checked against the reference is the x-escape's (above: the pair's
+one-to-four widths agree with Roslyn 4.12, the published grammar's fixed-four spelling does not); no other
+value-level bound was measured, and no fixture asserts a value verdict.
 
 *Acquisition gaps* — not regular, so notation is the wrong lever: interpolation holes, raw-string delimiter counts,
 directive regions, and any keyword whose membership depends on where it occurs. These are the subject of the requirements
@@ -244,7 +248,8 @@ pinned version **and** at `LanguageVersion.Preview`, and reports three channels 
 Running the driver over every fixture is what produced the classifications in both manifests, and it is the reason the
 numeral rules say what they say: `1_`, `1__`, `12__`, `0x1_`, `0b1_`, `1.5_` are CS1013; `1.` is CS1001; while `1__0`,
 `1___0`, `1____2`, `1_____2`, `1__2___3`, `1__0.5__5`, `0x1__F`, `0b1__0`, `1.f` and `1.e3` are clean. The digit run in the
-lexer is `[0-9]+(?:_+[0-9]+)*` because that is exactly that language; an earlier spelling `[0-9](?:_+[0-9])*` was wrong for
+lexer is `[0-9]+ ("_"+ [0-9]+)*` (the `DEC_DIGITS` fragment) because that is exactly that language; an earlier
+spelling `[0-9](?:_+[0-9])*` was wrong for
 a reason worth recording, since it is the kind of mistake that reads like a generator bug: each iteration after the first
 must open with a separator, so `f123` against `[a-z][0-9](?:_+[0-9])*` yields the token `f1` and a failure at offset 2 —
 the partial token is the proof the star took its empty iteration correctly. The leading `+` was the bug, not the star.
@@ -253,8 +258,121 @@ Two named divergences are recorded in `language.json` (`independent_comparison.o
 adjacency over-acceptance and the initializer-element structural mismatch. A divergence that stops reproducing is a
 signal to re-read the rules, not to delete the row.
 
+The adoption change added one measured probe here, not a fixture: the x-escape width. The strings `"a\x4"`, `"a\x41"`,
+`"a\x416"` and `"a\x4166"` all parse with no syntax error at `CSharp12` (Roslyn 4.12), so the pair's one-to-four x
+width, carried into the native `ESCAPE_BODY` unchanged, agrees with the reference parser and differs only from the
+published lexical grammar's exactly-four spelling. That is a recorded measurement of a boundary the shipped fixtures
+do not exercise, deliberately kept out of the corpus so it cannot soften into a conformance claim.
+
 The driver needs the .NET SDK (net9.0 target) and network access on its first run to restore the pinned package into
 `NUGET_PACKAGES`. Everything else in this description verifies offline.
+
+## Combined concise adoption
+
+The production description is one combined concise source, `language.pyglot`: a `lexer` section and a `parser` section
+in a single file, compiled through the combined source front end into the same scanner plan and parser plan the former
+split pair (`grammar.pyglot` + `lexer.lex`) produced. The pair was retired in the same change that adopted the combined
+file; its semantic commentary — the conflict-cost ledger at each grammar rule, the numeral boundaries measured against
+the reference parser, why `VERBATIM_STRING` emits `STRING`, why the sign classes quote their scalars (a bare `[+-]` is
+a *range* on this core and silently includes the comma) — lives on in the combined file's comments, and its
+verification history lives here and in `language.json`'s `combined_adoption_note`. This file was derived **directly
+from the pair**: the migration carried no C# candidate, so there was no candidate to select between — the
+identity-preserving spelling was authored from the pair itself and then proved against it.
+
+Concise constructs the description uses:
+
+| Construct | Where | Replaces |
+|---|---|---|
+| Named literal rules, implicit emit | the 77 reserved-word rules (`ABSTRACT = "abstract"` … `WHILE = "while"`) and the 48 operator and punctuation rules | the redundant `-> SELF` arrows on 130 lexical rules |
+| `fragment` + Unicode property classes | `IDENTIFIER_START`, `IDENTIFIER_PART` (`\p{L}`, `\p{Nl}`, `\p{Nd}`, `\p{Pc}`, `\p{Mn}`, `\p{Mc}`, `\p{Cf}`); `IDENTIFIER = "@"? IDENTIFIER_START IDENTIFIER_PART*` | the whole-rule raw regex that `IDENTIFIER` was |
+| Numeral-language fragments | `DEC_DIGITS`, `HEX_DIGITS`, `BIN_DIGITS`, `REAL_SUFFIX`, composed in `REAL` and `INTEGER` (continuation lines for the alternation) | the whole-rule raw regexes that `REAL` and `INTEGER` were |
+| Counted repetition inside a fragment | `ESCAPE_BODY`'s `[0-9A-Fa-f]{1,4}`, `[0-9A-Fa-f]{4}`, `[0-9A-Fa-f]{8}` | the raw regex's `x{1,4}`, `u{4}`, `U{8}` |
+| Code-point and class escapes | `\u{85}`, `\u{2028}`, `\u{2029}` in the trivia rules; `\t \n \r \\ \" \] \-` as class members | the raw route's `\u0085` and friends |
+| Native alternation and negated classes | `CHARACTER`, `STRING`, and `VERBATIM_STRING = "@" "\"" ([^\"] \| "\"\"")* "\""`; `BLOCK_COMMENT`'s star-run nesting `( [^*] \| "*"+ [^* /] )* "*"+ "/"` | the three literal raw regexes and the block-comment raw regex |
+| Non-default emit arrow | `VERBATIM_STRING -> STRING` | kept, load-bearing: a verbatim token was always observed as terminal `STRING` (the pair's own evidence), and the rule name is not that terminal |
+| `-> skip` | `LINE_COMMENT`, `BLOCK_COMMENT`, `WHITESPACE` | unchanged, three trivia rules |
+| Pairwise dominance | the 77 `KEYWORD > IDENTIFIER` edges | unchanged, restated verbatim |
+| Productions and axiom | the 127 grammar productions, `axiom CompilationUnit` | unchanged, byte-identical to the pair's grammar |
+| Explicit `terminal NAME` declarations | exactly one: `terminal VERBATIM_STRING` | the pair's 130 declarations: 129 of those identities are emitted by the lexical rules, which a combined source resolves against automatically; the kept declaration is the pair's dead-but-declared vocabulary (see the `parser` section comment) |
+
+**No terminal identity changes.** The terminal environment is the same 131 identities — the 130 the lexical rules emit
+(`STRING` is emitted by two rules, `STRING` and `VERBATIM_STRING`; `ARROW` is emitted by the pair's `ARROW = "->"` rule
+and referenced by no production, both carried over) plus the declared-only `VERBATIM_STRING`; all 134 lexical rule
+names in the same order (131 emitting, three skipping), the 127 productions and `axiom CompilationUnit` the pair had
+are preserved. The old-to-new mapping a comparing tool must be given — the runner never infers one — is
+
+```text
+every terminal identity → itself    every authored rule name → itself
+```
+
+applied to both the `terminal` and the `rule` field of every token observation. Because that mapping is the identity,
+the evidence below is not merely equal *under a mapping* but **byte-equal** to the retired pair's, and anything a
+consumer selects by name (`IDENTIFIER`, `VERBATIM_STRING` as a rule, `SHIFT`-adjacent operators, `ARROW`) keeps working
+untouched. The seven rules the combined file adds are `fragment`s: they produce no terminal identity and no rule
+observation, so the vocabulary is unchanged rather than renamed.
+
+**Dominance is load-bearing here, and it is unchanged.** `IDENTIFIER` is an identifier-shaped rule, so arbitration is
+what decides that `while` is `WHILE` while `whileish` is `IDENTIFIER`: the 77 `KEYWORD > IDENTIFIER` edges are carried
+over verbatim. That was exercised rather than assumed — keyword-prefix identifiers, `@`-escaped identifiers, the `>>`
+versus `> >` maximal-munch behaviour, verbatim doubled quotes at EOF, comment-nesting and comment-terminator edges,
+digit separators including the adversarial trailing `_`, every escape cardinality from both sides, and Unicode
+identifiers with combining marks (`x` + U+0300 continues via `Mn`, U+200D continues via `Cf`, U+00A0 and U+3000
+separate via `Zs`) — a deterministic differential battery of 1117 seeded inputs (seed 20261213; generator and driver
+committed as [`oracle/lexical-differential-probe.py`](oracle/lexical-differential-probe.py)), each input scanned with
+both spellings of the lexer at both core revisions named in [`tools/pyglot-pin.json`](../../tools/pyglot-pin.json):
+4468 scans, token records and stop records identical on every one, zero timeouts. Those inputs are migration
+evidence, not shipped corpus cases, so they stay a recorded measurement rather than a maintained conformance claim.
+
+**Verification (reproducible).** With a `pyglot-lab` built from the combined-support runner revision named in
+[`tools/pyglot-pin.json`](../../tools/pyglot-pin.json) — pyglot-examples draft `02b595a6387082edb717b07cde8f54ac0c08693b`,
+whose `Cargo.lock` links core `2366c222db7a473b63dc796d892bbe7ac672fad3` — and again from that same tree with the
+dependency rev rewritten to the core revision the collection pins (`dcb2492c5010ce1499e8e94865930525215a052d`), so the
+parity claim does not depend on which of the two the runner resolves:
+
+```sh
+# 1. both manifests through the combined entry: 31/31 and 20/20, rc 0, and the
+#    text output is byte-identical to the split pair's
+pyglot-lab corpus languages/csharp/corpus.json
+pyglot-lab corpus languages/csharp/coverage-gaps.json
+
+# 2. evidence parity against the retired split baseline. Recover the pair and its
+#    split-form manifests from an ancestor revision still carrying them (change
+#    yvuwyvmn, commit 7e6cf6cb…), e.g.
+#      jj file show -r yvuwyvmn languages/csharp/lexer.lex > baseline/lexer.lex
+#    then capture token evidence for the baseline and for the combined file and
+#    compare them. The declared mapping is the identity, so the expected result is
+#    byte-equality, not merely field-equality: 1503 corpus token observations
+#    (3006 terminal + rule fields, one of them the rule VERBATIM_STRING observed as
+#    terminal STRING) with 31 stop records (30 end_of_input, 1 lexical_failure), and
+#    505 gap-manifest observations (1010 fields) with 20 stop records (17 end_of_input,
+#    3 lexical_failure). All six artifacts — both manifests, both core revisions, plus
+#    the text verdicts — are byte-identical.
+pyglot-lab corpus BASELINE-corpus.json --evidence tokens --format json
+pyglot-lab corpus languages/csharp/corpus.json --evidence tokens --format json
+
+# 3. the independent oracle differential is unchanged by the migration: 51 fixtures
+#    checked against Roslyn's CSharp12 syntax channel, 0 failed, and the report is
+#    byte-identical to the same script run against the parent revision's inputs
+python3 scripts/check_csharp_oracle.py --build-dir BUILD_DIR
+
+# 4. the lexical boundary battery around the nine rewritten rules (migration
+#    evidence, not manifest cases): the committed generator re-creates the same
+#    1117 seeded inputs (seed 20261213) and the driver scans each with both
+#    spellings at both core revisions — 4468 scans, 0 record differences and
+#    0 timeouts as recorded at adoption. One fresh process per scan, so the
+#    full sweep is slow in a debug build. The retired lexer is recovered as in
+#    step 2; the native spelling is the combined file's own lexer section.
+jj file show -r yvuwyvmn languages/csharp/lexer.lex > baseline/lexer.lex
+awk '/^lexer$/{f=1;next} /^parser$/{f=0} f' languages/csharp/language.pyglot \
+    > baseline/lexer-native.lex
+python3 languages/csharp/oracle/lexical-differential-probe.py \
+    --runner-a BUILD_A/pyglot-lab --runner-b BUILD_B/pyglot-lab \
+    --old-lexer baseline/lexer.lex --new-lexer baseline/lexer-native.lex \
+    --workdir probe-run
+
+# 5. collection validation, which re-renders the capability matrix and fails on drift
+python3 scripts/validate_collection.py
+```
 
 ## Roadmap
 
@@ -306,7 +424,9 @@ License: `MIT OR Apache-2.0`, matching the repository root; see [`NOTICE`](../..
 ## Status
 
 `candidate`. The grammar is deterministic, both runner manifests pass through the pinned runner (31/31 and 20/20 at the
-revision this was written), the collection validator passes, and every fixture classification is derived from a reference
+revision this was written), the combined adoption left the token evidence byte-identical to the retired split pair's
+at both verified core revisions (*Combined concise adoption* above), the collection validator passes, and every
+fixture classification is derived from a reference
 parser run rather than from inspection. It is not `usable`: no consumer outside this repository selects it yet, the two
 over-acceptances in requirement B are unresolved, the contextual-keyword position in requirement A is a contract the core
 does not yet offer, and independent review of the grammar, the fixture classifications and this README is pending.

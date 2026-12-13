@@ -1,136 +1,390 @@
-# Deterministic generated-parser checkpoint: bounded C# 1.x syntax only.
-# The production map and exact omissions are documented in README.md.
-axiom CompilationUnit
-terminal IDENTIFIER
-terminal INTEGER
-terminal REAL
-terminal STRING
-terminal CHARACTER
-terminal CLASS
-terminal STRUCT
-terminal INTERFACE
-terminal ENUM
-terminal NAMESPACE
-terminal USING
-terminal BOOL
-terminal BYTE
-terminal CHAR
-terminal DECIMAL
-terminal DOUBLE
-terminal FLOAT
-terminal INT
-terminal LONG
-terminal OBJECT
-terminal SBYTE
-terminal SHORT
-terminal STRING_KW
-terminal UINT
-terminal ULONG
-terminal USHORT
-terminal VOID
-terminal TRUE
-terminal FALSE
-terminal NULL
-terminal THIS
-terminal BASE
-terminal NEW
-terminal RETURN
-terminal IF
-terminal ELSE
-terminal WHILE
-terminal FOREACH
-terminal IN
-terminal BREAK
-terminal CONTINUE
-terminal REF
-terminal OUT
-terminal LBRACE
-terminal RBRACE
-terminal LBRACKET
-terminal RBRACKET
-terminal LPAREN
-terminal RPAREN
-terminal DOT
-terminal COMMA
-terminal SEMICOLON
-terminal QUESTION
-terminal COLON
-terminal PLUS
-terminal MINUS
-terminal STAR
-terminal SLASH
-terminal PERCENT
-terminal BANG
-terminal TILDE
-terminal EQUALS
-terminal PLUS_EQUAL
-terminal MINUS_EQUAL
-terminal STAR_EQUAL
-terminal SLASH_EQUAL
-terminal PERCENT_EQUAL
-terminal EQUAL_EQUAL
-terminal BANG_EQUAL
-terminal LESS
-terminal GREATER
-terminal PLUS_PLUS
-terminal MINUS_MINUS
+# C# 12 syntax, directive-free profile -- one combined concise source: a `lexer` section and
+# a `parser` section, compiled through the combined source front end into the same scanner
+# plan and parser plan the former split pair (grammar.pyglot + lexer.lex) produced.
+#
+# Identity is preserved on every observable name: the same 130 terminal identities the pair
+# emitted (131 emitting rules, two of them -- STRING and VERBATIM_STRING -- sharing the
+# STRING identity, plus the three skip rules), the same 134 lexical rule names in the same
+# order, the same 130 declared grammar terminals (129 of them carried by the emitted
+# identities, one declared explicitly below), the same 127 productions and axiom
+# CompilationUnit, and the same 77 lexical dominance edges. The declared old-to-new mapping
+# is identity on every terminal and every authored rule name, which is why the corpus
+# verdicts and the token evidence are byte-identical to the retired pair's at both verified
+# core revisions (README.md, "Combined concise adoption").
+#
+# All nine of the pair's raw-regex rules are native expressions here -- the collection's
+# raw-rule census drops to zero with this file. The notation they needed landed in two core
+# revisions, both verified ancestors of the pinned core revision in tools/pyglot-pin.json
+# with `git merge-base --is-ancestor`: 78c5f7a1d191166816ed21da4eaea9ea2cf55018 (\v, \f,
+# \xNN and \u{...} scalars, Unicode property classes) and 9dba7d00b0a0d461fdc31260c6588fc3d27286b9
+# (the {m}, {m,n} and {m,} counted repetition). Seven authored fragments name the
+# sub-expressions the raw rules repeated -- IDENTIFIER_START, IDENTIFIER_PART, DEC_DIGITS,
+# HEX_DIGITS, BIN_DIGITS, REAL_SUFFIX, ESCAPE_BODY. A fragment emits no terminal identity and
+# no rule observation, so they add no vocabulary to the identity domain.
+#
+# Attribution: this description is a reference correspondence to the C# language
+# specification, ECMA-334 6th edition (June 2022) = ISO/IEC 23270:2021 -- consulted at the
+# lexical-structure chapter (2.6 identifiers with the @-escaped form, 2.9.3 character
+# literals and their escape set, 2.9.4 string and verbatim string literals) and at the
+# statement and declaration shapes the productions reproduce -- not an implementation of the
+# specification's or Roslyn's lexer and parser, and no originality is claimed for standard
+# token classes. The pinned *language version* (12.0) postdates the cited edition, which
+# standardizes C# 10; the 11/12 constructs this profile pins (generic attributes, list
+# patterns, the trailing parameter-list comma, and the rest) are pinned from Microsoft's
+# C# 12 language reference and measured against Roslyn 4.12 as the README states. The
+# arbitration decisions -- dominance edges, the no-`>>`-rule choice, the dead
+# VERBATIM_STRING terminal -- are our own and labelled as such in README.md. Interpolated
+# strings and raw string literals are declared gaps of the acquisition kind (nested-mode
+# scanning), not notation gaps; they stay out of the accepted language, exactly as before.
+
+lexer
+
+# C# 12 lexical structure for directive-free compilation units, pinned to C# 12.0.
+# Section numbers are the current C# language specification's lexical-structure chapter.
+#
+# Every rule participates in one global scanner plan: there is no authored way at this
+# revision to admit a rule only in a syntactic context, so the contextual keywords of the
+# pinned version (get, set, init, var, async, await, where, yield, partial, ...) are NOT
+# rules here -- they stay IDENTIFIERs and the grammar reads them as identifiers. The
+# contract a contextual acquisition needs is stated in README.md under "Lexical capability
+# gaps", together with the measured counterexample showing why authored `GET > IDENTIFIER`
+# dominance is not a substitute.
+#
+# Identifiers and escaped identifiers (available_identifier, @ identifier). An identifier is
+# exactly what its Unicode categories spell: the general-category sets of the lexical grammar
+# are native class members here -- core revision 78c5f7a1d191166816ed21da4eaea9ea2cf55018
+# added Unicode property classes (checked an ancestor of the revision in tools/pyglot-pin.json
+# with git merge-base --is-ancestor) -- so the categories name themselves instead of hiding
+# in a raw regex. Unicode escape sequences inside identifiers and normalization-aware keyword
+# comparison remain outside the stateless-regex scanner's contract; `@`-prefixed keywords are
+# ordinary identifiers here as they are in the language.
+fragment IDENTIFIER_START = [_ \p{L} \p{Nl}]
+fragment IDENTIFIER_PART = [_ \p{L} \p{Nl} \p{Nd} \p{Pc} \p{Mn} \p{Mc} \p{Cf}]
+IDENTIFIER = "@"? IDENTIFIER_START IDENTIFIER_PART*
+
+
+# Integer and real literal *tokenization* is bounded here; range, overflow and suffix-combination
+# checks are semantic analysis and are not attempted by this scanner.
+#
+# Every numeral shape below, and the four shapes deliberately absent, were measured against the
+# reference parser (Microsoft.CodeAnalysis.CSharp 4.12.0, LanguageVersion.Preview, syntax channel
+# only). The inherited C# 1.x experiment claimed that C# 8.0 admits a trailing digit separator and
+# carried an optional trailing `_` on every digit run; that is refuted by measurement: `1_`, `0x1_`,
+# `0b1_` and `1.5_` are each rejected with CS1013, so a separator only ever sits *between* digits.
+# Between digits the count is unbounded and irrelevant: `1_2`, `1__2`, `1___0`, `1____2`, `1_____2`,
+# `1_2__3`, `1__2___3`, `1__0.5__5`, `0x1__F` and `0b1__0` are all syntax-clean, while `1_`, `1__`
+# and `12__` are each CS1013. A digit run is therefore one-or-more digits followed by any number of
+# `one-or-more separators then one-or-more digits` groups -- written `[0-9]+(?:_+[0-9]+)*` below, the
+# same shape for the hex and binary digit classes.
+#
+# A digit run written `[0-9](?:_+[0-9])*` is *not* that language and this rule was wrong before: each
+# iteration after the first must open with a separator, so `f123` against `[a-z][0-9](?:_+[0-9])*`
+# yields the token `f1` and then a failure at offset 2. That partial token is the evidence that the
+# star took its empty iteration correctly -- a starred group whose body is mandatory-bodied iterates
+# zero times exactly as written -- so the behaviour is the authored language, not a generator defect.
+# The leading `+` is what makes the run a run; keeping it is what makes `1__0` lex as one INTEGER.
+#
+# A bare trailing dot is not a real literal: `1.` is rejected (CS1001), while `1.f` and `1.e3` are
+# accepted, so the dot-without-fraction alternative exists only behind a suffix or an exponent.
+# Every alternative therefore needs a decimal point, an exponent or a floating-point suffix, which
+# also means a plain integer never ties with INTEGER at plan build time. Hex and binary literals
+# take no f/d/m suffix, which removes the hex digit `f` versus float suffix `f` tie.
+#
+# The raw-route comment that stood here measured the pinned scanner's notation against
+# these two rules and concluded the digit classes "have no native property-class or
+# scalar-escape need" -- they were held raw only because REAL above shared their route.
+# Core revisions 78c5f7a1d191166816ed21da4eaea9ea2cf55018 and 9dba7d00b0a0d461fdc31260c6588fc3d27286b9
+# closed the notation gaps that made the shared route necessary (scalar escapes, Unicode
+# property classes, and the {m}/{m,n}/{m,} counted repetition, all verified ancestors of the
+# pinned core revision); REAL and INTEGER are native now, and the digit runs below restate
+# the measured language exactly: one-or-more digits followed by any number of
+# one-or-more-separator-then-one-or-more-digits groups. The digit classes still need no
+# property class and no scalar escape -- they were always the easy half.
+fragment DEC_DIGITS = [0-9]+ ("_"+ [0-9]+)*
+fragment HEX_DIGITS = [0-9A-Fa-f]+ ("_"+ [0-9A-Fa-f]+)*
+fragment BIN_DIGITS = [01]+ ("_"+ [01]+)*
+fragment REAL_SUFFIX = [fFdDmM]
+REAL = (DEC_DIGITS "." DEC_DIGITS? | DEC_DIGITS | "." DEC_DIGITS) [eE] ["+" "-"]? DEC_DIGITS REAL_SUFFIX?
+     | DEC_DIGITS "." DEC_DIGITS REAL_SUFFIX?
+     | "." DEC_DIGITS REAL_SUFFIX?
+     | DEC_DIGITS "." REAL_SUFFIX
+     | DEC_DIGITS REAL_SUFFIX
+INTEGER = ("0" [xX] HEX_DIGITS | "0" [bB] BIN_DIGITS | DEC_DIGITS) ([uU] [lL]? | [lL] [uU]?)?
+
+# C# 1.x reserved words. Contextual words such as get/set remain identifiers;
+# the current scanner cannot recognize them only in accessor contexts.
+# Literal rules in a combined source emit their own rule name, so the pair's redundant
+# `-> SELF` arrows are dropped -- elaboration, not identity: every rule here emits the same
+# terminal identity it did before. The one arrow that stays is `VERBATIM_STRING -> STRING`
+# below, which is load-bearing: it emits the STRING terminal identity, not its own name.
+#
+# The escape set the CHARACTER and STRING rules accept is the published one (ECMA-334 6th
+# edition, June 2022 = ISO/IEC 23270:2021, 2.9.3 and 2.9.4, with the C# 12 additions of the
+# digit-separator era already pinned in the numeral rules above). One width is wider than
+# the lexical grammar states: the x-escape is carried at one to four digits exactly as the
+# retired pair shipped it, where the grammar names exactly four. Measured against the pinned
+# oracle driver (Roslyn 4.12, CSharp12): the reference parser accepts all four widths -- the
+# strings "a\x4", "a\x41", "a\x416", "a\x4166" parse with no syntax error -- so this width
+# agrees with the reference and differs only from the fixed-four grammar spelling. No shipped
+# fixture exercises one to three digits, so the agreement is a recorded measurement (README
+# 'Independent comparison'), not a fixture-backed conformance claim.
+# The pinned core's scalar escapes and counted repetition name
+# x{1,4}, u{4} and U{8} exactly, and the escape letters are ordinary class members -- the
+# C# escape letters 0 a b f n r t v are characters here, not authored escapes, so the core
+# source language's own escape table never enters these rules. VERBATIM_STRING was the pair's
+# third literal-shaped raw rule and needed no new notation at all: a two-quote run is plain
+# sequence. It still emits terminal STRING (its arrow), which the pair's evidence shows
+# is what a verbatim token was always observed as; the grammar's declared VERBATIM_STRING
+# terminal is dead vocabulary carried over unchanged -- see the parser section.
+fragment ESCAPE_BODY = [' \" ? \\ 0 a b f n r t v] | "x" [0-9A-Fa-f]{1,4} | "u" [0-9A-Fa-f]{4} | "U" [0-9A-Fa-f]{8}
+CHARACTER = "'" ([^' \\ \r \n] | "\\" ESCAPE_BODY) "'"
+STRING = "\"" ([^\" \\ \r \n] | "\\" ESCAPE_BODY)* "\""
+VERBATIM_STRING = "@" "\"" ([^\"] | "\"\"")* "\"" -> STRING
+
+ABSTRACT = "abstract"
+AS = "as"
+BASE = "base"
+BOOL = "bool"
+BREAK = "break"
+BYTE = "byte"
+CASE = "case"
+CATCH = "catch"
+CHAR = "char"
+CHECKED = "checked"
+CLASS = "class"
+CONST = "const"
+CONTINUE = "continue"
+DECIMAL = "decimal"
+DEFAULT = "default"
+DELEGATE = "delegate"
+DO = "do"
+DOUBLE = "double"
+ELSE = "else"
+ENUM = "enum"
+EVENT = "event"
+EXPLICIT = "explicit"
+EXTERN = "extern"
+FALSE = "false"
+FINALLY = "finally"
+FIXED = "fixed"
+FLOAT = "float"
+FOR = "for"
+FOREACH = "foreach"
+GOTO = "goto"
+IF = "if"
+IMPLICIT = "implicit"
+IN = "in"
+INT = "int"
+INTERFACE = "interface"
+INTERNAL = "internal"
+IS = "is"
+LOCK = "lock"
+LONG = "long"
+NAMESPACE = "namespace"
+NEW = "new"
+NULL = "null"
+OBJECT = "object"
+OPERATOR = "operator"
+OUT = "out"
+OVERRIDE = "override"
+PARAMS = "params"
+PRIVATE = "private"
+PROTECTED = "protected"
+PUBLIC = "public"
+READONLY = "readonly"
+REF = "ref"
+RETURN = "return"
+SBYTE = "sbyte"
+SEALED = "sealed"
+SHORT = "short"
+SIZEOF = "sizeof"
+STACKALLOC = "stackalloc"
+STATIC = "static"
+STRING_KW = "string"
+STRUCT = "struct"
+SWITCH = "switch"
+THIS = "this"
+THROW = "throw"
+TRUE = "true"
+TRY = "try"
+TYPEOF = "typeof"
+UINT = "uint"
+ULONG = "ulong"
+UNCHECKED = "unchecked"
+UNSAFE = "unsafe"
+USHORT = "ushort"
+USING = "using"
+VIRTUAL = "virtual"
+VOID = "void"
+VOLATILE = "volatile"
+WHILE = "while"
+
+# Operators and punctuation use longest-match rules for compound forms.
+PLUS_PLUS = "++"
+MINUS_MINUS = "--"
+ARROW = "->"
+EQUAL_EQUAL = "=="
+BANG_EQUAL = "!="
+LESS_EQUAL = "<="
+GREATER_EQUAL = ">="
+AND_AND = "&&"
+OR_OR = "||"
+LESS_LESS = "<<"
+# No `>>` rule: C# closes nested type-argument lists with two independent `>` tokens
+# (`List<List<int>>`) while `>>=` must stay a single token, and a global plan with a `>>`
+# rule cannot serve both. Right shift is composed from two GREATER tokens in the grammar.
+PLUS_EQUAL = "+="
+MINUS_EQUAL = "-="
+STAR_EQUAL = "*="
+SLASH_EQUAL = "/="
+PERCENT_EQUAL = "%="
+AMPERSAND_EQUAL = "&="
+BAR_EQUAL = "|="
+CARET_EQUAL = "^="
+LESS_LESS_EQUAL = "<<="
+GREATER_GREATER_EQUAL = ">>="
+# C# 6.0+ compound and null-coalescing forms, plus the arrow used by expression bodies,
+# lambda bindings and switch arms (lambda-arrow and switch-arrow are the same token spelling).
+COALESCE = "??"
+COALESCE_EQUAL = "??="
+EQUAL_GREATER = "=>"
+DOT_DOT = ".."
+
+LBRACE = "{"
+RBRACE = "}"
+LBRACKET = "["
+RBRACKET = "]"
+LPAREN = "("
+RPAREN = ")"
+DOT = "."
+COMMA = ","
+COLON = ":"
+SEMICOLON = ";"
+QUESTION = "?"
+PLUS = "+"
+MINUS = "-"
+STAR = "*"
+SLASH = "/"
+PERCENT = "%"
+AMPERSAND = "&"
+BAR = "|"
+CARET = "^"
+BANG = "!"
+TILDE = "~"
+EQUALS = "="
+LESS = "<"
+GREATER = ">"
+
+# C# 12 line terminators and whitespace. These three trivia rules were the pair's last three
+# raw rules; every spelling they needed is native at the pinned core revision: the four exotic
+# line-terminator and whitespace scalars are named with \u{...} class members, and the
+# whitespace rule's \p{Zs} general category is a native property-class member. The languages
+# accepted here are unchanged by the rewrite (verified token-by-token, README.md). The
+# BLOCK_COMMENT body states the classic non-regular-looking shape as a regular language:
+# the body never contains the terminator, and every `*` run in it is followed by a
+# non-terminator, so a match closes only at the first `*/` -- a finite automaton can track
+# the trailing-`*` count.
+LINE_COMMENT = "//" [^ \r \n \u{85} \u{2028} \u{2029}]* -> skip
+BLOCK_COMMENT = "/*" ([^*] | "*"+ [^* /])* "*"+ "/" -> skip
+WHITESPACE = [\p{Zs} \t \n \v \f \r \u{85} \u{2028} \u{2029}]+ -> skip
+
+# Reserved-word tokens win over IDENTIFIER only at equal source spellings.
+ABSTRACT > IDENTIFIER
+AS > IDENTIFIER
+BASE > IDENTIFIER
+BOOL > IDENTIFIER
+BREAK > IDENTIFIER
+BYTE > IDENTIFIER
+CASE > IDENTIFIER
+CATCH > IDENTIFIER
+CHAR > IDENTIFIER
+CHECKED > IDENTIFIER
+CLASS > IDENTIFIER
+CONST > IDENTIFIER
+CONTINUE > IDENTIFIER
+DECIMAL > IDENTIFIER
+DEFAULT > IDENTIFIER
+DELEGATE > IDENTIFIER
+DO > IDENTIFIER
+DOUBLE > IDENTIFIER
+ELSE > IDENTIFIER
+ENUM > IDENTIFIER
+EVENT > IDENTIFIER
+EXPLICIT > IDENTIFIER
+EXTERN > IDENTIFIER
+FALSE > IDENTIFIER
+FINALLY > IDENTIFIER
+FIXED > IDENTIFIER
+FLOAT > IDENTIFIER
+FOR > IDENTIFIER
+FOREACH > IDENTIFIER
+GOTO > IDENTIFIER
+IF > IDENTIFIER
+IMPLICIT > IDENTIFIER
+IN > IDENTIFIER
+INT > IDENTIFIER
+INTERFACE > IDENTIFIER
+INTERNAL > IDENTIFIER
+IS > IDENTIFIER
+LOCK > IDENTIFIER
+LONG > IDENTIFIER
+NAMESPACE > IDENTIFIER
+NEW > IDENTIFIER
+NULL > IDENTIFIER
+OBJECT > IDENTIFIER
+OPERATOR > IDENTIFIER
+OUT > IDENTIFIER
+OVERRIDE > IDENTIFIER
+PARAMS > IDENTIFIER
+PRIVATE > IDENTIFIER
+PROTECTED > IDENTIFIER
+PUBLIC > IDENTIFIER
+READONLY > IDENTIFIER
+REF > IDENTIFIER
+RETURN > IDENTIFIER
+SBYTE > IDENTIFIER
+SEALED > IDENTIFIER
+SHORT > IDENTIFIER
+SIZEOF > IDENTIFIER
+STACKALLOC > IDENTIFIER
+STATIC > IDENTIFIER
+STRING_KW > IDENTIFIER
+STRUCT > IDENTIFIER
+SWITCH > IDENTIFIER
+THIS > IDENTIFIER
+THROW > IDENTIFIER
+TRUE > IDENTIFIER
+TRY > IDENTIFIER
+TYPEOF > IDENTIFIER
+UINT > IDENTIFIER
+ULONG > IDENTIFIER
+UNCHECKED > IDENTIFIER
+UNSAFE > IDENTIFIER
+USHORT > IDENTIFIER
+USING > IDENTIFIER
+VIRTUAL > IDENTIFIER
+VOID > IDENTIFIER
+VOLATILE > IDENTIFIER
+WHILE > IDENTIFIER
+
+parser
+
+# The production map and exact omissions are documented in README.md. This is the pair's
+# grammar carried over production-for-production: every production body, its comments and
+# their measured conflict ledgers are byte-identical to the retired grammar.pyglot. The one
+# authored difference is the terminal block: a combined source resolves a production's
+# terminal references against the terminals the lexical rules emit, so the pair's 129
+# declarations whose names are emitted identities are dropped as redundant -- the emitted
+# vocabulary carries the same identities. This single declaration stays: VERBATIM_STRING is
+# declared-but-never-emitted dead vocabulary in the pair (its lexical rule emits STRING, so
+# no token can ever carry this identity, and the PrimaryExpression alternative below that
+# names it is unreachable -- both facts measured on the retired pair's token evidence,
+# README.md). It is kept exactly as the pair shipped it, dead and all, because identity
+# preservation means the pair's vocabulary and shapes, not just its accepted language; the
+# combined front end resolves references against emitted-plus-declared terminals, so the
+# reference below stays as resolvable -- and as unreachable -- as it was.
 terminal VERBATIM_STRING
-terminal EQUAL_GREATER
-terminal ABSTRACT
-terminal CONST
-terminal EVENT
-terminal EXTERN
-terminal INTERNAL
-terminal OVERRIDE
-terminal PRIVATE
-terminal PROTECTED
-terminal PUBLIC
-terminal READONLY
-terminal SEALED
-terminal STATIC
-terminal UNSAFE
-terminal VIRTUAL
-terminal VOLATILE
-terminal THROW
-terminal TRY
-terminal CATCH
-terminal FINALLY
-terminal FOR
-terminal DO
-terminal IS
-terminal AS
-terminal LOCK
-terminal PARAMS
-terminal DELEGATE
-terminal CASE
-terminal SWITCH
-terminal DEFAULT
-terminal SIZEOF
-terminal TYPEOF
-terminal UNCHECKED
-terminal CHECKED
-terminal STACKALLOC
-terminal GOTO
-terminal FIXED
-terminal OPERATOR
-terminal IMPLICIT
-terminal EXPLICIT
-terminal COALESCE
-terminal COALESCE_EQUAL
-terminal DOT_DOT
-terminal AMPERSAND_EQUAL
-terminal BAR_EQUAL
-terminal CARET_EQUAL
-terminal LESS_LESS_EQUAL
-terminal GREATER_GREATER_EQUAL
-terminal LESS_EQUAL
-terminal GREATER_EQUAL
-terminal LESS_LESS
-terminal AMPERSAND
-terminal BAR
-terminal CARET
-terminal AND_AND
-terminal OR_OR
+axiom CompilationUnit
 
 CompilationUnit = UsingDirective* NamespaceMember*
 UsingDirective = USING QualifiedName SEMICOLON
