@@ -75,7 +75,23 @@ Migration is verified, not assumed:
   profile and the two lexer-notation capabilities the rule used to lack are recorded as implemented in the capability
   matrix. The compact candidate stays the equivalence-proof control, not a shipped file: adopting its nine literal
   identities is a separate change that must first reconcile the consumers that select `LBRACE`-style names.
-  **Lua and C# remain to migrate**; they keep loading through the split form, which the runner continues to support.
+  **C# remains to migrate**; it keeps loading through the split form, which the runner continues to support.
+* **Lua is migrated and verified** (2026-12-13): the identity-preserving combined source
+  (`languages/lua-5.4-expanded/language.pyglot`) is the production description, derived directly from the retired pair
+  — the migration package carried no Lua candidate — and the pair (`grammar.pyglot` + `lexer.lex`) was retired in the
+  same change. Corpus 28/28 and coverage-gaps 7/7 (both rc 0) on both spellings with byte-identical stdout, and token
+  evidence *byte-equal* to the split baseline at **two** core revisions — the pinned one and the one the runner's
+  `Cargo.lock` resolves — across 1282 corpus token observations (2564 terminal/rule fields, 28 stop records) and 134
+  gap-manifest observations (268 fields, 7 stop records); the declared mapping is identity on every terminal and on
+  every authored rule name, so nothing was remapped. An 81-input escape/cardinality/trivia boundary battery is
+  field-equal too (357 observations, 714 mapped fields, 81 stop records) and agrees with `luac5.4 -p` on all 81
+  verdicts in the declared direction; the `luac5.4` differential is unchanged (35 comparisons, 1 asserted divergence).
+  Its one raw-regex rule is gone the same way JSON's was — `\v`/`\f` class members and `{1,3}`/`{2}` counted repeats,
+  both native at the pinned core revision — so the Lua profile declares no required capability any more; the
+  long-bracket and interpreter-line *acquisition* gaps and the two trivia scalars are untouched by a spelling
+  migration and stay declared. The in-repo consumer `consumers/lua-long-bracket` was repointed to the combined source
+  (it now widens the `LexicalSpec` the combined front end returns, so it cannot drift from the description whose gap it
+  demonstrates) and passes 12/12 against the pinned core.
 
 ## Language and profile priorities
 
@@ -93,8 +109,10 @@ the [capability matrix](capability-matrix.md):
    and template literals; a low-complexity parallel consumer for the acquisition interface.
 
 Closing the observed gaps already recorded for Lua and C# is preferred over replacing those descriptions, and
-proceeds alongside migration rather than after it (JSON's one lexical capability gap — the raw string rule — closed
-with its migration, recorded in `languages/json/README.md`). SQL is planned as one pinned dialect with a syntax-only
+proceeds alongside migration rather than after it (the raw string rules of JSON and Lua closed with their migrations,
+recorded in `languages/json/README.md` and `languages/lua-5.4-expanded/README.md`; what stays open for Lua is the
+acquisition side — long brackets, long comments, the interpreter line — and the two trivia scalars, which a spelling
+migration deliberately does not touch). SQL is planned as one pinned dialect with a syntax-only
 oracle. New infrastructure is never a prerequisite for any profile.
 
 ## HTML as a language workload

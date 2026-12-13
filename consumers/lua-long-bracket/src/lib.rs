@@ -46,10 +46,10 @@ use pyglot::lex::{
 	ContextualRequest, ContextualScanner, ContextualScannerPlan, Disposition, LexicalRuleId,
 	LexicalSpec, LexicalSpecBuilder, RegularExpression,
 };
-use pyglot::lexer_source;
-use pyglot::parser::{ParseFailure, ParserPlan};
+use pyglot::parser::ParseFailure;
 use pyglot::pilot::types::{NoTokenCause, TokenSource};
 use pyglot::pilot::{TargetSpan, TerminalSymbol};
+use pyglot::source_environment::{self, LinkedLanguage};
 
 /// Terminal this consumer emits for an acquired long bracket. It is not hardcoded:
 /// [`LongBracketAcquirer::build`] reads the description's own `STRING` terminal off
@@ -72,10 +72,10 @@ pub struct AcquiredToken {
 /// Failure to build the plans this consumer drives.
 #[derive(Debug)]
 pub enum BuildError {
-	/// The description's lexer source did not compile to a `LexicalSpec`.
-	LexerSource(String),
-	/// The description's grammar did not compile to an ELR(1) plan.
-	Grammar(String),
+	/// The combined description did not compile. The combined front end reports the
+	/// `lexer` section, the `parser` section and a missing `lexer` section through one
+	/// error, so the two halves are no longer separately classifiable here.
+	CombinedSource(String),
 	/// The contextual plan (participation sets) was rejected.
 	Contextual(String),
 	/// The description does not author a `STRING` terminal, so there is nothing to
@@ -83,36 +83,41 @@ pub enum BuildError {
 	NoStringTerminal,
 }
 
-/// Plans for one description plus the delimiter levels remembered for one source.
+/// Plans for one combined description plus the delimiter levels remembered for one source.
 ///
 /// The level set is host state discovered from the source text: `[=n[` occurrences.
 /// That is the stateful half of long-bracket acquisition — the count is *remembered*,
 /// not recognized — while the closer itself stays a recognizer rule.
 pub struct LongBracketAcquirer {
-	parser: ParserPlan,
+	/// The compiled combined description. It owns the parser plan compiled from the
+	/// `parser` section, and `ParserPlan` is not cloneable, so the handle is stored
+	/// rather than the plan.
+	language: LinkedLanguage,
 	plan: ContextualScannerPlan,
 	/// Context holding the description's own rules, requested at token starts.
 	base: pyglot::lex::ContextHandle,
-	/// Per-level closer contexts,	/// Per-level closer contexts, indexed by delimiter level. The admitted set is the
+	/// Per-level closer contexts, indexed by delimiter level. The admitted set is the
 	/// contiguous prefix 0..=max, so `get(level)` is the direct lookup.
 	closers: Vec<pyglot::lex::ContextHandle>,
 	string_terminal: TerminalSymbol,
 }
 
 impl LongBracketAcquirer {
-	/// Builds plans for `grammar_source` + `lexer_source`, admitting one closer
-	/// context per level in `levels` (the delimiter counts the consumer remembers for
-	/// this source; see [`discover_levels`]).
-	pub fn build(
-		grammar_source: &str,
-		lexer_source_text: &str,
-		levels: &[usize],
-	) -> Result<Self, BuildError> {
-		let parser =
-			ParserPlan::build(grammar_source).map_err(|error| BuildError::Grammar(format!("{error:?}")))?;
-		let spec = lexer_source::parse(lexer_source_text)
-			.map_err(|error| BuildError::LexerSource(format!("{error:?}")))?;
-		let string_terminal = terminal_of(&spec, STRING_TERMINAL).ok_or(BuildError::NoStringTerminal)?;
+	/// Builds plans for one combined description (`language.pyglot`: a `lexer` section
+	/// and a `parser` section), admitting one closer context per level in `levels` (the
+	/// delimiter counts the consumer remembers for this source; see [`discover_levels`]).
+	///
+	/// The lexical specification is read off the *linked* language instead of being
+	/// re-parsed from a separate lexer file: the spec copied and widened here is the one
+	/// the description's own scanner plan is built from, so a demonstration consumer
+	/// cannot drift from the description whose gap it demonstrates.
+	pub fn build(combined_source: &str, levels: &[usize]) -> Result<Self, BuildError> {
+		let language = source_environment::compile(combined_source)
+			.map_err(|error| BuildError::CombinedSource(format!("{error:?}")))?;
+		let spec = language
+			.lexical_spec()
+			.ok_or_else(|| BuildError::CombinedSource("description has no lexer section".to_string()))?;
+		let string_terminal = terminal_of(spec, STRING_TERMINAL).ok_or(BuildError::NoStringTerminal)?;
 
 		// A LexicalSpec is not extensible in place: definitions, rules and dominance
 		// edges are three separate surfaces, and a host that copies only the rules
@@ -184,7 +189,7 @@ impl LongBracketAcquirer {
 					.map_err(|error| BuildError::Contextual(format!("{error:?}")))
 			})
 			.collect::<Result<Vec<_>, _>>()?;
-		Ok(Self { parser, plan, base, closers, string_terminal })
+		Ok(Self { language, plan, base, closers, string_terminal })
 	}
 
 	/// Returns the closer context for `level`, or `None` when the consumer did not
@@ -218,7 +223,8 @@ impl LongBracketAcquirer {
 	/// host-side and the closer is still decided by the generated recognizer.
 	pub fn parse(&self, text: &str) -> Result<Vec<AcquiredToken>, ParseError> {
 		let mut source = self.source(text);
-		self.parser
+		self.language
+			.parser()
 			.parse(&mut source)
 			.map_err(|failure| ParseError { failure, tokens: source.committed.clone() })?;
 		Ok(source.committed)

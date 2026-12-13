@@ -105,10 +105,14 @@ JSON's single raw `STRING` rule closed the same way: it needed scalar escapes to
 class (`\x00`–`\x1F`) and a counted repeat to state *exactly* four hex digits after `\u`, and both are native at the
 core revision this collection pins, so that description too carries no raw-regex rule and declares no
 `lexer-source.raw-regex` capability (its README records which core revisions closed which gap, and the corpus pins both
-sides of each boundary). What still carries raw rules is Lua's one `STRING` rule and C#'s nine — and their own gap
-tables name capabilities that have since landed (core revision `52b3ff89bd2c` keeps executable witnesses for exactly
-those native shapes), so those two migrations are open work through the same gate rather than work blocked on core:
-each has to re-measure its own rules at the pinned revision instead of trusting the authoring-time gap table.
+sides of each boundary). Lua's single raw `STRING` rule closed the same way and on the same two constructs: its `\z` run
+names the vertical-tab and form-feed scalars with `\v` and `\f`, and its escape bodies state their cardinality as
+`DIGIT{1,3}` (`\ddd`) and `HEXDIGIT{2}` (`\xHH`). The description is one combined concise source now and the
+collection's raw-rule census is **nine, all of them C#** ([`docs/concise-authoring-requirements.md`](docs/concise-authoring-requirements.md)
+keeps that census). What C#'s nine rules need is re-measurement at the pinned revision rather than trust in their
+authoring-time gap table — core revision `52b3ff89bd2c` keeps executable witnesses for exactly the native shapes those
+tables claim were unavailable — which makes that last migration open work through the same gate, not work blocked on
+core.
 
 [`consumers/lua-long-bracket/`](consumers/lua-long-bracket/README.md) turns that recorded gap into evidence about the
 boundary: with the delimiter count held in host state and the closer question still answered by the pinned generated

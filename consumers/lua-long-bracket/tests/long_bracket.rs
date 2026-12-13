@@ -6,9 +6,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use lua_long_bracket::{LongBracketAcquirer, discover_levels, opener_level};
-use pyglot::lex::GlobalScannerPlan;
-use pyglot::lexer_source;
 use pyglot::lex::GlobalScanner;
+use pyglot::source_environment;
 use pyglot::pilot::types::TokenSource as _;
 use pyglot::pilot::types::NoTokenCause;
 
@@ -16,18 +15,14 @@ fn description_dir() -> PathBuf {
 	Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languages/lua-5.4-expanded")
 }
 
-fn description() -> (String, String) {
+fn description() -> String {
 	let dir = description_dir();
-	let grammar =
-		fs::read_to_string(dir.join("grammar.pyglot")).expect("description grammar is readable");
-	let lexer = fs::read_to_string(dir.join("lexer.lex")).expect("description lexer is readable");
-	(grammar, lexer)
+	fs::read_to_string(dir.join("language.pyglot")).expect("combined description is readable")
 }
 
 /// Builds an acquirer remembering exactly the delimiter levels `text` uses.
 fn acquirer_for(text: &str) -> LongBracketAcquirer {
-	let (grammar, lexer) = description();
-	LongBracketAcquirer::build(&grammar, &lexer, &discover_levels(text))
+	LongBracketAcquirer::build(&description(), &discover_levels(text))
 		.unwrap_or_else(|error| panic!("plan build failed: {error:?}"))
 }
 
@@ -121,9 +116,9 @@ fn comment_marker_inside_content_does_not_move_the_closer() {
 #[test]
 fn unremembered_level_stops_acquisition_at_the_opener() {
 	let text = "local x = [==[deep]==]\n";
-	let (grammar, lexer) = description();
+	let description = description();
 	// Deliberately remember only level 0, as a plan built for the wrong source would.
-	let acquirer = LongBracketAcquirer::build(&grammar, &lexer, &[0]).expect("plan builds");
+	let acquirer = LongBracketAcquirer::build(&description, &[0]).expect("plan builds");
 	let mut source = acquirer.source(text);
 	while source.peek().is_some() {
 		source.bump();
@@ -186,9 +181,11 @@ fn sources_without_long_brackets_scan_exactly_like_the_pinned_scanner() {
 	let path = description_dir().join("fixtures/valid/functions-calls-and-tables.lua");
 	let text = fs::read_to_string(path).expect("valid fixture is readable");
 	assert!(!text.contains("[["), "this fixture must stay long-bracket free for the comparison");
-	let (grammar, lexer_text) = description();
-	let spec = lexer_source::parse(&lexer_text).expect("description lexer compiles");
-	let plan = GlobalScannerPlan::build_default(&spec).expect("description scanner plan builds");
+	let description = description();
+	// The description's own scanner plan, through the combined front end: `scanner_plan`
+	// builds it from the linked `LexicalSpec`, exactly as the split `lexer.lex` route did.
+	let language = source_environment::compile(&description).expect("combined description compiles");
+	let plan = language.scanner_plan().expect("description has a lexer section").expect("description scanner plan builds");
 	let mut reference = GlobalScanner::new(&text, &plan);
 	let mut expected = Vec::new();
 	while let Some(token) = reference.peek() {
@@ -196,7 +193,7 @@ fn sources_without_long_brackets_scan_exactly_like_the_pinned_scanner() {
 		expected.push((token.name().to_string(), span.start, span.end));
 		reference.bump();
 	}
-	let acquirer = LongBracketAcquirer::build(&grammar, &lexer_text, &discover_levels(&text))
+	let acquirer = LongBracketAcquirer::build(&description, &discover_levels(&text))
 		.expect("plan builds");
 	let acquired = acquirer.acquire(&text);
 	let actual: Vec<_> =

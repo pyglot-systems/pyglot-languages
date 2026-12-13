@@ -1,0 +1,325 @@
+# Lua 5.4 expression-and-statement subset, syntax profile `lua-5.4-expanded`.
+#
+# Scope: the recognition workload this profile claims -- blocks, local and global
+# function definitions, calls including method calls and the string/table call
+# sugar, table constructors, multiple assignment, compound variable suffixes, all
+# five control-flow forms, goto and labels, local attributes, the full 5.4 operator
+# set including integer division and bit ops, varargs, and return statements.
+#
+# Out of scope, and declared in language.json rather than discovered by surprise:
+# long-bracket strings and long comments (the closing delimiter must remember the
+# opener's `=`-count: remembered state, not a regular language -- see
+# README.md, "Why finite scanning cannot express long brackets"), a leading `#`
+# interpreter line, and a statement that begins with a parenthesized call prefix
+# such as `(f)()` -- see the note above PrefixStatement. Local attributes
+# (`<const>`, `<close>`) ARE covered: they need no lexical state, only an
+# attribute production, and `local NAME` puts `<` in a context where it can only
+# open one, so the profile stays LR(1)-decidable.
+#
+# Expression precedence is the Lua 5.4 chain, lowest first: or, and, comparison,
+# bor, bxor, band, shift, concat (right associative, hence the recursive tail),
+# additive, multiplicative, unary, power (right associative, and its right operand
+# is a unary expression so `-2^2` is `-(2^2)` and `2^-2` parses). The escape set
+# the STRING rule accepts is the published one (Lua.org, Roberto Ierusalimschy /
+# Luiz Henrique de Figueiredo / Waldemar Celes, *Lua 5.4 Reference Manual*, 2020,
+# https://www.lua.org/manual/5.4/manual.html, §2.1 and §3.1); this description
+# conforms to that specification -- reference correspondence, not an
+# implementation of the reference lexer.
+#
+# This is one combined concise source: a `lexer` section and a `parser` section,
+# compiled through the combined source front end into the same scanner plan and
+# parser plan the former split pair (grammar.pyglot + lexer.lex) produced. Every
+# terminal identity, every authored rule name, every fragment and the axiom of the
+# pair are preserved here, and the pair's semantic commentary lives on in the
+# comments below -- so the declared old-to-new mapping is identity on every
+# terminal AND on every authored rule name, which is why the corpus verdicts and
+# the token evidence are not merely equal under that mapping but
+# byte-identical to the retired pair's at the pinned core (see README.md,
+# "Combined concise adoption"). The only authored
+# additions are three `fragment` definitions for the short-string escape body; a
+# fragment emits no terminal identity and no rule observation, so they add no
+# vocabulary.
+#
+# The pair's one raw-regex rule is gone: STRING is a native expression here. Its
+# two notation blockers -- a counted repetition for `\ddd` and `\xHH`, and scalars
+# for the `\z` whitespace run -- are native at the core revision named in
+# tools/pyglot-pin.json, so the rule no longer has an inexpressible atom to drag
+# the whole rule into `/…/`. That is a spelling change only: the migrated rule
+# accepts the same inputs with the same spans (verified rule-for-rule on a boundary
+# battery, README.md), and the description still accepts no long-bracket string --
+# a finite regex cannot pair the delimiters, and this migration does not widen the
+# language in the direction of an inexpressible construct.
+
+lexer
+
+# Every rule except the short-string body below is authored in native Pyglot
+# lexical notation (quoted literals, character classes, reusable fragments,
+# sequence/alternation/postfix), exactly as the retired split lexer wrote them.
+
+# --- keywords ----------------------------------------------------------------
+# The keyword/identifier split is resolved by the dominance block at the bottom:
+# without it `end` would scan as NAME whenever the keyword rule and NAME match the
+# same span, and Lua identifiers may not be keywords in any case.
+LOCAL = "local"
+FUNCTION = "function"
+IF = "if"
+THEN = "then"
+ELSEIF = "elseif"
+ELSE = "else"
+WHILE = "while"
+REPEAT = "repeat"
+UNTIL = "until"
+FOR = "for"
+IN = "in"
+DO = "do"
+END = "end"
+BREAK = "break"
+GOTO = "goto"
+RETURN = "return"
+NIL = "nil"
+TRUE = "true"
+FALSE = "false"
+AND = "and"
+OR = "or"
+NOT = "not"
+
+# --- identifiers -------------------------------------------------------------
+# Lua identifiers are ASCII-only: a non-ASCII letter in a name is a lexical
+# failure, which matches lua (the reference implementation never accepts UTF-8
+# letters in a name).
+fragment ALPHA = [A-Za-z _]
+fragment DIGIT = [0-9]
+fragment ALNUM = [A-Za-z _ 0-9]
+NAME = ALPHA ALNUM*
+
+# --- numerals ----------------------------------------------------------------
+# Lua 5.4 numerals: decimal with optional fraction and `e` exponent, or hexadecimal
+# with optional fraction and `p` exponent. A leading-dot form (`.5`) is legal, a
+# trailing-dot form (`5.`) is legal, and neither has a leading-zero restriction --
+# `007` and `00.5` are valid Lua numbers, unlike JSON.
+#
+# The rule is written to consume exactly what the reference lexer consumes for the
+# forms it accepts; the interaction with `..` is the documented Lua corner case:
+# `1 .. 2` concatenates, while `1..2` scans as `1.` then `.2`, exactly as `lua`
+# reports a malformed numeral there.
+fragment HEXDIGIT = [0-9A-Fa-f]
+fragment SIGN = ["+" \-]
+fragment DEC_EXPONENT = [eE] SIGN? DIGIT+
+fragment HEX_EXPONENT = [pP] SIGN? DIGIT+
+NUMBER = ("0" [xX] HEXDIGIT+ ("." HEXDIGIT*)? HEX_EXPONENT?
+        | (DIGIT+ ("." DIGIT*)? | "." DIGIT+) DEC_EXPONENT?)
+
+# --- strings -----------------------------------------------------------------
+# Short (quoted) strings, authored natively. The retired split lexer kept this one
+# rule as a whole-rule raw regex for three reasons recorded in README.md: no counted
+# repetition for the one-to-three-digit decimal escape, no named scalars for the
+# U+000B/U+000C members of the `\z` whitespace run, and a raw regex being a whole-rule
+# pattern only -- one inexpressible atom dragged the entire rule into `/…/`, so the
+# escape body could not even be shared between the two quote styles. All three
+# blockers are closed at the pinned core revision, which is why the rule is native
+# here rather than retained raw.
+#
+# The escape body is Lua 5.4's published set (Reference Manual §2.1, cited in the
+# header), enumerated rather than approximated, and the enumeration is what makes
+# a malformed escape a *lexical* failure: `"a\q"` stops after the backslash and the
+# scanner fails there, which the corpus pins (malformed-string-escape). Each
+# alternative is spelled for what it denotes:
+#   * the ten simple escapes `\a \b \f \n \r \t \v \" \' \\` (a class of scalars,
+#     so the class carries the escaped characters, not their values);
+#   * `\ddd`, up to three decimal digits -- `DIGIT{1,3}`, a counted repeat, and the
+#     first blocker this rule no longer has: a fourth digit is simply not part of
+#     the token, which is what the reference lexer does as well;
+#   * `\xHH`, exactly two hex digits (a third hex digit is not part of the escape);
+#   * `\u{...}`, one or more hex digits inside literal braces -- the braces are
+#     quoted atoms, because a bare `{` in this notation can only open a count;
+#   * `\z` plus a run of Lua whitespace. The run's members are exactly the six
+#     scalars the reference lexer's whitespace predicate accepts, and naming U+000B
+#     and U+000C inside a class is the second blocker this rule no longer has. This
+#     is the *escape's* whitespace set, deliberately not the WHITESPACE trivia rule
+#     below: `\z` swallows vertical tab and form feed (pinned by
+#     fixtures/valid/string-z-vertical-tab-form-feed.lua) while inter-token trivia
+#     in this profile still rejects them (fixtures/unsupported pins that narrower
+#     behaviour; widening it is a language change, not a re-spelling, and is
+#     recorded as such in README.md and language.json);
+#   * a literal line break -- CRLF, LF alone, or CR alone -- as an escaped newline.
+fragment STRING_ESCAPE = "\\" ([a b f n r t v \" ' \\] | DIGIT{1,3} | "x" HEXDIGIT{2} | "u" "{" HEXDIGIT+ "}" | "z" [" " \t \r \n \v \f]* | "\r"? "\n" | "\r")
+# One body per quote style, sharing the escape fragment above: each body excludes
+# its *own* closing quote and admits the other one, which is what `"it's"` and
+# `'say "hi"'` mean in Lua. The retired raw pattern spelled the body out twice for
+# the same reason a fragment could not be used at all; a single shared body
+# excluding both quotes would have narrowed the language (rejecting `"it's"`), so
+# the two bodies are separate and the escape body is what is shared. A raw newline
+# outside an escape is excluded in both, which is the lexer-level fact the corpus
+# pins with string-raw-newline.
+fragment DOUBLE_QUOTED_BODY = ([^\" \\ \r \n] | STRING_ESCAPE)*
+fragment SINGLE_QUOTED_BODY = ([^' \\ \r \n] | STRING_ESCAPE)*
+STRING = "\"" DOUBLE_QUOTED_BODY "\"" | "'" SINGLE_QUOTED_BODY "'"
+
+# --- operators and punctuation ------------------------------------------------
+# Longest-first matters here: ELLIPSIS before CONCAT before DOT, IDIV before
+# SLASH, LE/GE/NE before their single-character parts. The scanner's own maximal
+# munch resolves those pairs; the order below documents intent only.
+ELLIPSIS = "..."
+CONCAT = ".."
+DBLCOLON = "::"
+IDIV = "//"
+LE = "<="
+GE = ">="
+NE = "~="
+SHL = "<<"
+SHR = ">>"
+EQ = "=="
+POW = "^"
+BAND = "&"
+BOR = "|"
+BITWISE = "~"
+LT = "<"
+GT = ">"
+ASSIGN = "="
+PLUS = "+"
+MINUS = "-"
+STAR = "*"
+SLASH = "/"
+MOD = "%"
+LENGTH = "#"
+LPAREN = "("
+RPAREN = ")"
+LBRACKET = "["
+RBRACKET = "]"
+LBRACE = "{"
+RBRACE = "}"
+COMMA = ","
+DOT = "."
+COLON = ":"
+SEMI = ";"
+
+# --- trivia ------------------------------------------------------------------
+# Line comments run to end of line; the block comment `--[[ ... ]]` and the
+# level-delimited `--[==[ ... ]==]` forms are NOT modelled (README, "Known
+# unsupported"), which is why a `--` at the start of a block comment swallows only
+# its first line and the corpus records the resulting failure instead of hiding it.
+LINE_COMMENT = "-" "-" [^\r \n]* -> skip
+# Exactly the four scalars this profile accepts as trivia. Lua 5.4.9 also treats
+# U+000B and U+000C as whitespace (measured, and pinned as a declared gap), so this
+# narrower class is a deliberate coverage limit of the description, not a notation
+# limit any more: the faithful six-scalar spelling `[" " \t \r \n \v \f]+` compiles
+# at the pinned core revision. Changing it would widen the accepted language, which
+# is a different change from this one (README, "Known unsupported"; the gap fixtures
+# in coverage-gaps.json assert the current behaviour in both directions).
+WHITESPACE = [" " \t \r \n]+ -> skip
+
+# --- dominance ---------------------------------------------------------------
+# Twenty-two pairwise edges, unchanged from the retired pair: a keyword wins over
+# NAME at equal length, so `end` is END and `endian` stays NAME.
+LOCAL > NAME
+FUNCTION > NAME
+IF > NAME
+THEN > NAME
+ELSEIF > NAME
+ELSE > NAME
+WHILE > NAME
+REPEAT > NAME
+UNTIL > NAME
+FOR > NAME
+IN > NAME
+DO > NAME
+END > NAME
+BREAK > NAME
+GOTO > NAME
+RETURN > NAME
+NIL > NAME
+TRUE > NAME
+FALSE > NAME
+AND > NAME
+OR > NAME
+NOT > NAME
+
+parser
+
+axiom Chunk
+
+Chunk = Block
+Block = Statement* ReturnStatement?
+Statement = SEMI | LocalFunction | LocalDecl | FunctionStatement | PrefixStatement | IfStatement | WhileStatement | RepeatStatement | ForStatement | DoStatement | BREAK | GOTO NAME | Label
+LocalFunction = LOCAL FUNCTION NAME FunctionBody
+LocalDecl = LOCAL AttributedNameList (ASSIGN ExprList)?
+FunctionStatement = FUNCTION FunctionName FunctionBody
+FunctionName = NAME (DOT NAME)* (COLON NAME)?
+FunctionBody = LPAREN Parameters? RPAREN Block END
+Parameters = ELLIPSIS | NAME ParameterTail?
+ParameterTail = COMMA (NAME ParameterTail? | ELLIPSIS)
+NameList = NAME (COMMA NAME)*
+# Lua 5.4 attributes: an attribute follows the *name it binds to*, and any name in the
+# list may be plain. Measured against the reference implementation (Lua 5.4.9):
+# `local a, b <const> = 1, 2` makes **b** const (assigning b reports "attempt to assign
+# to const variable 'b'"), `local a <const>, b = 1, 2` makes a const, and a plain name
+# in front of an attributed one is accepted. The Reference Manual's printed
+# `namelist -> Name {',' Name} attrib?` is therefore looser than the implementation,
+# and this profile follows the implementation.
+# The attribute *word* is an ordinary NAME, not a keyword: Lua 5.4 resolves the
+# meaningful words (`const`, `close`) as a compile-time semantic check, so an unknown
+# attribute stays legal syntax here -- fixtures/valid/attribute-unknown-name.lua is the
+# witness and README.md records where the oracle is deliberately not authoritative.
+# Placing the optional attribute after each name keeps the profile LR(1): in a local
+# declaration the token after a NAME can only be `<` (attribute), `,`, `=` or the end
+# of the statement.
+AttributedNameList = AttributedName (COMMA AttributedName)*
+AttributedName = NAME Attr?
+Attr = LT NAME GT
+# A statement may begin with a NAME only. Lua also allows `(f)()` and the chained
+# `f()(x)()`, where a statement begins with a parenthesized call prefix; admitting
+# both that and the call continuation `Expr -> Expr args` is not decidable with one
+# lookahead token: after a complete prefix expression, `(` must simultaneously shift
+# as a call continuation (Lua's greedy reading of `f` newline `(x)()`) and reduce as
+# the end of the statement so the next statement can start with `(`. The pinned
+# generator reports that as shift/reduce conflicts on LPAREN (16 in this grammar),
+# and this collection never asserts a generator conflict as a language fact, so the
+# profile keeps the call continuation -- which the whole corpus depends on -- and
+# declares the parenthesized call prefix unsupported. The minimal reproduction is a
+# four-rule grammar: `Chunk = Statement*; Statement = Expr | ParenStatement;
+# Expr = NAME Args*; Args = LPAREN RPAREN; ParenStatement = LPAREN NAME RPAREN Args`
+# -> 2 shift/reduce conflicts on LPAREN.
+PrefixStatement = NAME PrefixStatementTail
+PrefixStatementTail = VariableSuffix PrefixStatementTail | ASSIGN ExprList | COMMA AssignmentTail | CallSuffix
+AssignmentTail = NAME VariableSuffix* (COMMA NAME VariableSuffix*)* ASSIGN ExprList
+VariableSuffix = DOT NAME | LBRACKET Expr RBRACKET
+CallSuffix = Arguments | COLON NAME Arguments
+IfStatement = IF Expr THEN Block (ELSEIF Expr THEN Block)* (ELSE Block)? END
+WhileStatement = WHILE Expr DO Block END
+RepeatStatement = REPEAT Block UNTIL Expr
+ForStatement = FOR NAME ForTail
+ForTail = ASSIGN Expr COMMA Expr (COMMA Expr)? DO Block END | ForNameTail IN ExprList DO Block END
+ForNameTail = (COMMA NAME)*
+DoStatement = DO Block END
+Label = DBLCOLON NAME DBLCOLON
+ReturnStatement = RETURN ExprList? SEMI?
+ExprList = Expr (COMMA Expr)*
+Expr = OrExpr
+OrExpr = AndExpr (OR AndExpr)*
+AndExpr = CompareExpr (AND CompareExpr)*
+CompareExpr = BorExpr ((EQ | NE | LT | LE | GT | GE) BorExpr)*
+BorExpr = BxorExpr (BOR BxorExpr)*
+BxorExpr = BandExpr (BITWISE BandExpr)*
+BandExpr = ShiftExpr (BAND ShiftExpr)*
+ShiftExpr = ConcatExpr ((SHL | SHR) ConcatExpr)*
+ConcatExpr = AddExpr (CONCAT ConcatExpr)?
+AddExpr = MulExpr ((PLUS | MINUS) MulExpr)*
+MulExpr = UnaryExpr ((STAR | SLASH | IDIV | MOD) UnaryExpr)*
+UnaryExpr = (NOT | MINUS | LENGTH | BITWISE) UnaryExpr | PowExpr
+PowExpr = SimpleExpr (POW UnaryExpr)?
+SimpleExpr = NIL | TRUE | FALSE | NUMBER | STRING | ELLIPSIS | FunctionExpression | TableConstructor | PrefixExpr
+FunctionExpression = FUNCTION FunctionBody
+PrefixBase = NAME | LPAREN Expr RPAREN
+# Lua's prefixexp is recursive: a name, a field/index suffix, and a call may
+# interleave in any order (`t.a[1]:m(2).b`, `f().x`, `("a".."b"):upper()`), so the
+# suffix loop accepts variable suffixes and call suffixes alike. Restricting it to
+# variable suffixes -- as an earlier draft did -- silently loses every call in
+# expression position: `record("a", "b")` then fails inside its own argument list.
+PrefixExpr = PrefixBase ExprSuffix*
+ExprSuffix = VariableSuffix | CallSuffix
+Arguments = LPAREN ExprList? RPAREN | TableConstructor | STRING
+TableConstructor = LBRACE FieldList? RBRACE
+FieldList = Field FieldTail?
+FieldTail = FieldSeparator (Field FieldTail?)?
+FieldSeparator = COMMA | SEMI
+Field = LBRACKET Expr RBRACKET ASSIGN Expr | NAME ASSIGN Expr | Expr

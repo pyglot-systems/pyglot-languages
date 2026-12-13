@@ -116,9 +116,13 @@ rules → zero, enumerating White_Space natively) and JSON (one raw rule → zer
 pinned core revision — `78c5f7a1d191` added `\xNN`/`\u{…}` scalar members to native classes, `9dba7d00b0a0` added
 `{m}`, `{m,n}` and `{m,}`, and `52b3ff89bd2c` keeps executable witnesses for the shapes the raw-regex consumers'
 comments claimed they needed — which is M2's second branch discharged for those two descriptions. What the snapshot's
-15 raw rules leave standing now is **10: C# 9 and Lua 1** (measured against the tree, not against this table). Their
-own gap tables cite capabilities from the same set that has since landed, so their migrations must re-measure their
-rules at the pinned revision instead of inheriting the authoring-time refusals recorded above; the one sub-gap this
+15 raw rules leave standing now is **9 — all of them C#** (measured against the tree, not against this table). Lua's
+last one, `STRING`, went native in the same change that folded its split pair into
+`languages/lua-5.4-expanded/language.pyglot`, on exactly the two capabilities closed above: its `\z` run names `\v`
+and `\f` as class members, and its escape bodies are `DIGIT{1,3}` and `HEXDIGIT{2}` — M2's second branch discharged
+for a third description, with no new core machinery. C# is therefore the only migration still carrying raw rules, and
+its own gap table cites capabilities from the same set that has since landed, so that migration must re-measure its
+rules at the pinned revision instead of inheriting the authoring-time refusals recorded above. The one sub-gap this
 document does *not* see closed anywhere is a property member inside a *negated* class, still recorded as gated in
 `languages/pyglot-query/README.md`.
 
