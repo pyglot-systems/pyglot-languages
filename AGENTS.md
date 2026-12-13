@@ -102,6 +102,32 @@ a documentation commit, a worker report or an archive alone do not close a miles
 roadmap gate stays binding. Canonical rule: the assistant-context delegation and live-steering
 operations doc, "Continuity across compaction and replacement".
 
+- Prefer durable queued contributions consumed at integration checkpoints;
+  interrupt running work only for consequential current divergence, risk or
+  a concrete blocker.
+## Research integrity and disclosure
+
+Canonical rule: the shared evidence-and-experiment doctrine, "Auditability of
+substantive technical claims" and "Disclosure is separate from correctness".
+Locally enforceable:
+
+- Label definitions, established results, own derivations (with open proof
+  obligations), conjectures, design hypotheses, source observations and
+  executed evidence as such in descriptions, docs, commit bodies and
+  figures; carry notation, assumptions, scope and open obligations across
+  handoffs and compaction; before treating a model result as a correctness
+  invariant of a described language, demonstrate native correspondence;
+  correct overstrong inherited claims at the canonical owner — inherited
+  contributions are not exempt.
+- New research mechanisms and their revealing assets belong to the authorized
+  nonpublic research owner until explicit maintainer publication
+  authorization; proven does not mean approved, and pushing a public draft is
+  not publication authorization. Language descriptions, conformance evidence
+  and examples may cover already-authorized behavior only.
+- Prefer durable queued contributions consumed at integration checkpoints;
+  interrupt running work only for consequential current divergence, risk or
+  a concrete blocker.
+
 ## Figures
 
 Figures belong here only when they illustrate a described language or its conformance evidence:
