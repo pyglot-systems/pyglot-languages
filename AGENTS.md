@@ -85,7 +85,11 @@ are the user's responsibility.
 Follow the shared Pyglot-systems quality doctrine: semantic commit subjects with informative bodies; tests are part
 of a description's completion; documentation and discoverability are part of completion, extended in the existing
 owning document rather than duplicated; generated outputs are never tracked; dependency pins live in their
-canonical declarations; public material contains no internal coordination references.
+canonical declarations; public material contains no internal coordination references. Architectural improvement
+belongs at the actual semantic owner (in `pyglot`, where the compiler and interfaces live): a description gap is
+closed by improving the owning language or the core interface, not by wrapper compensation in consumers.
+Independent verification machinery — oracles, differential pairs, reference paths — is evidence, not duplication;
+never make a checker depend on what it verifies.
 
 ## Figures
 
