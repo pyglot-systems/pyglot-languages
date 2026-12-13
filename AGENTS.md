@@ -91,6 +91,17 @@ closed by improving the owning language or the core interface, not by wrapper co
 Independent verification machinery — oracles, differential pairs, reference paths — is evidence, not duplication;
 never make a checker depend on what it verifies.
 
+Continuity across compaction and replacement: context compaction, worker retirement, session
+replacement and archiving of supplied material do not cancel outstanding accepted work, and an
+archived package is transport, never evidence that its requested functionality shipped. Outstanding
+accepted work stays discoverable through the durable task/roadmap mechanism with its design path,
+dependencies, evidence and completion criterion; after any context loss, recover from that state,
+live worker/workspace state and the actual integrated revisions, and reread the relevant original
+design sections and executable evidence before new dispatch or completion decisions. Green tests,
+a documentation commit, a worker report or an archive alone do not close a milestone — the language
+roadmap gate stays binding. Canonical rule: the assistant-context delegation and live-steering
+operations doc, "Continuity across compaction and replacement".
+
 ## Figures
 
 Figures belong here only when they illustrate a described language or its conformance evidence:
