@@ -135,3 +135,7 @@ editable Typst sources next to the language's documentation, registered with the
 scripts, and never committed as generated renderings (SVG, PNG, PDF). Research and architecture
 diagrams — candidate machinery, unpublished candidate figures — belong to the private research
 repository, are not mirrored here, and public material references no private repository paths.
+
+### API composition policy
+
+Compose Pyglot's supported semantic primitives; prefer the native frontend and reusable high-level helpers when they fit, but do not replicate generation, acquisition, artifact validation or structural semantics in applications. Repeated workarounds indicate a core API gap to correct at its owner. Keep genuine independent conformance oracles independent. Maintain runnable examples against explicit compatible revisions, and route application/language-specific policy to this repository rather than core.
