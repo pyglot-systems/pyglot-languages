@@ -23,6 +23,12 @@ It deliberately does NOT parse grammars, run scanners or compare against oracles
 recognition behaviour belongs to ``pyglot-lab corpus`` and
 ``scripts/check_json_oracle.py``.
 
+The reported total is a diagnostic over the files actually on disk -- the public-text
+scan walks ``docs/*.md`` including the generated ``capability-matrix.md`` -- so the same
+revision can legitimately report different totals depending on generated artifacts
+present in the checkout. ``0 failed`` is the invariant to script against, never an
+exact total.
+
 Exit status: 0 when every check passes, 1 otherwise.
 """
 
