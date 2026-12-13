@@ -86,3 +86,11 @@ Follow the shared Pyglot-systems quality doctrine: semantic commit subjects with
 of a description's completion; documentation and discoverability are part of completion, extended in the existing
 owning document rather than duplicated; generated outputs are never tracked; dependency pins live in their
 canonical declarations; public material contains no internal coordination references.
+
+## Figures
+
+Figures belong here only when they illustrate a described language or its conformance evidence:
+editable Typst sources next to the language's documentation, registered with the rendering
+scripts, and never committed as generated renderings (SVG, PNG, PDF). Research and architecture
+diagrams — candidate machinery, unpublished candidate figures — belong to the private research
+repository, are not mirrored here, and public material references no private repository paths.
