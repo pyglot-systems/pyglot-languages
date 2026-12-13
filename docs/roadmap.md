@@ -32,7 +32,11 @@ in parallel; only new production descriptions wait for the gate and the migratio
 ## Migration of existing profiles
 
 The gate requires migrating the existing profiles (JSON, Lua, C#, pyglot-query) to the new concise authoring form
-before new language descriptions are added. Migration is verified, not assumed:
+before new language descriptions are added. The migration target set is those four existing profiles only; Typst,
+Markdown, HTML, Python and Go (listed under *Language and profile priorities*) are additions gated to run after this
+migration, not migration targets. The construct census the concise form must express, and the core gaps the
+migration depends on, are recorded in [concise-authoring-requirements.md](concise-authoring-requirements.md).
+Migration is verified, not assumed:
 
 * Two uncompiled JSON candidates exist. The **compatible** candidate combines lexer and parser in one source,
   preserves the existing emitted terminal identities (`LBRACE`, `RBRACE`, …) and component boundaries (`Member`,
