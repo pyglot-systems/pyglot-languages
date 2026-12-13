@@ -1,0 +1,111 @@
+# JSON syntax per RFC 8259 with the ECMA-404 (2nd edition) grammar: one value
+# grammar over objects, arrays, strings, numbers and the three literal names,
+# with any value kind valid as a complete top-level document (RFC 8259 §2 lifts
+# the old object-or-array restriction). Recognition only: nothing here evaluates
+# a number, decodes a string or states an encoding policy — those are consumer
+# decisions, and the strict profile choices (no BOM, exactly four whitespace
+# scalars, raw C0 inside a string rejected lexically) are recorded in README.md.
+#
+# This is one combined concise source: a `lexer` section and a `parser`
+# section, compiled through the combined source front end into the same scanner
+# plan and parser plan the former split pair (grammar.pyglot + lexer.lex)
+# produced. Every terminal identity the pair emitted is preserved here — the six
+# structural names, the three literal names, STRING and NUMBER — so the declared
+# old-to-new terminal identity mapping is identity on every terminal AND on every
+# authored rule name, and the corpus and the token evidence are equal under
+# exactly that mapping, which is to say unchanged (see README.md, "Combined
+# concise adoption"). The compact candidate of the same migration package renames
+# nine of these eleven names to literal spellings; it is deliberately not shipped,
+# because a rename of the whole structural vocabulary is an identity change for
+# every consumer that selects tokens by name (see the README for the census).
+#
+# Resource policy is NOT grammar: this profile declares no host resource bound, so
+# the directory carries no resource-policy manifest, and no fixture may claim the
+# grammar itself rejects an oversized or deeply nested document.
+
+lexer
+
+# Structural characters and literal names, each as its own lexical rule. The
+# emitted terminal identity is the rule name (no `->` disposition), exactly as the
+# pair's `LBRACE = "{" -> LBRACE` spelled it explicitly.
+#
+# No lexical dominance declarations are needed: there is no identifier-shaped
+# rule in this profile, so no two rules can match the same input with equal
+# length. `truex` is therefore a TRUE token followed by a lexical failure at `x`,
+# not a longer word token — measured on `[truex]`, `[falsey]` and `[nullex]`
+# against this file and against the retired pair (identical token spans and stop
+# records, 3/3), though the shipped corpus carries no keyword-prefix case, so this
+# arbitration is migration evidence rather than a maintained conformance claim.
+LBRACE = "{"
+RBRACE = "}"
+LBRACKET = "["
+RBRACKET = "]"
+COMMA = ","
+COLON = ":"
+TRUE = "true"
+FALSE = "false"
+NULL = "null"
+
+# --- number ------------------------------------------------------------------
+# RFC 8259 number = [ minus ] int [ frac ] [ exp ].
+# The integer part is `0` or a nonzero-leading digit sequence, so a leading zero
+# (`01`) is not a token at all: the scanner stops after `0` and the parser then
+# rejects the leftover digit, which is the lexical_failure/unexpected-token
+# behaviour the corpus asserts.
+fragment DIGIT = [0-9]
+# The hex-digit fragment is new relative to the retired pair: the raw pattern wrote
+# its digit class inline, while the native rule names the four-digit count through a
+# fragment reference. A fragment emits no terminal identity and no rule observation,
+# so this adds no vocabulary — it is a sub-expression with a name.
+fragment HEX = [0-9a-fA-F]
+NUMBER = "-"? ("0" | [1-9] DIGIT*) ("." DIGIT+)? ([eE] ["+" "-"]? DIGIT+)?
+
+# --- string ------------------------------------------------------------------
+# Native expression, and the rule the split lexer could not write natively. Three
+# notation gaps forced it whole-rule raw at authoring time: native classes had no
+# \xNN/\uNNNN scalar escape, so the C0 range bounds U+0000 and U+001F could not be
+# named; a counted repeat had to be spelled out as repeated fragment references,
+# losing the stated cardinality; and a raw regex was a whole-rule pattern only, so
+# the first inexpressible atom dragged the whole rule into `/…/`. Core revisions
+# 78c5f7a1d191 (\xNN and \u{…} scalars in classes) and 9dba7d00b0a0 ({m}, {m,n},
+# {m,} postfix counts) close all three, and core migrated its own production JSON
+# scanner to the same native shape at f4516f921b6d, keeping the raw pattern beside
+# it as the reference side of a differential test — the same argument this rule
+# rests on, and the reason the rule is native rather than retained raw.
+#
+# What the shape carries, unchanged from the raw pattern:
+#   * the negated class excludes QUOT, REVERSE SOLIDUS and the C0 controls
+#     U+0000-U+001F, so a raw control character inside a string is a lexical
+#     failure rather than an accepted character the parser later reports;
+#   * the escape set is enumerated, so a malformed escape (`"\q"`, `"\x41"`) is a
+#     scanning failure rather than a parser error;
+#   * `HEX{4}` is exactly four hex digits: a truncated (`"\u12"`) or non-hex
+#     (`"\u12g4"`) escape ends the token match and fails lexically, which is what
+#     the count states and what no `{4}`-less spelling could state honestly;
+#   * no surrogate-pair well-formedness condition is imposed — an escaped lone
+#     surrogate is syntactically valid per the RFC grammar (README, "Escape and
+#     surrogate policy") — and `\\/` keeps the solidus escape, which is why the
+#     rule cannot be written with a raw `/…/` delimiter without escaping it.
+STRING = "\"" ([^\"\\\x00-\x1F] | "\\" [\"\\/bfnrt] | "\\u" HEX{4})* "\""
+
+# --- trivia ------------------------------------------------------------------
+# Exactly the four JSON whitespace scalars, written by scalar value: U+0020 SPACE,
+# U+0009 CHARACTER TABULATION, U+000D CARRIAGE RETURN, U+000A LINE FEED. A broader
+# class would accept characters (vertical tab, form feed, NEL, NBSP, U+2028/9) that
+# RFC 8259 §2 does not permit between structural characters, weakening the profile:
+# RFC 8259's four are a strict subset of ECMA-262's Whitespace production, and the
+# misconception that U+000B/U+000C belong here is documented in the README.
+WHITESPACE = [\x20\t\r\n]+ -> skip
+
+parser
+
+axiom Value
+
+# Every JSON value kind is valid as a complete top-level input.
+Value = Object | Array | STRING | NUMBER | TRUE | FALSE | NULL
+# Optional contents admit empty objects and arrays without a trailing comma.
+Object = LBRACE Members? RBRACE
+Members = Member (COMMA Member)*
+Member = STRING COLON Value
+Array = LBRACKET Elements? RBRACKET
+Elements = Value (COMMA Value)*

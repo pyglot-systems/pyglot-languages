@@ -9,14 +9,11 @@
   "subset_scope": "Complete JSON *syntax* per RFC 8259 with the ECMA-404 (2nd edition) grammar: every value kind is a valid top-level document. Recognition only \u2014 no value evaluation, number range/precision semantics, UTF-8 encoding policy or decoding policy.",
   "status": "candidate",
   "entry": {
-    "grammar": "grammar.pyglot",
-    "lexer": "lexer.lex"
+    "language": "language.pyglot"
   },
   "corpus": "corpus.json",
   "coverage": "README.md",
-  "required_capabilities": [
-    "lexer-source.raw-regex"
-  ],
+  "required_capabilities": [],
   "capability_evidence": [
     {
       "id": "recognition.lossless-source",
@@ -33,6 +30,22 @@
       "evidence": ["README.md"],
       "scope": "json rfc8259+ecma404-2nd syntax profile",
       "note": "Recognition-only profile: subset_scope and the README 'Known unsupported' list declare these out of scope, so this cell is a scope boundary, not an observed gap or an unmeasured omission."
+    },
+    {
+      "id": "lexer-source.scalar-escapes",
+      "construct": "the STRING rule's negated class names the C0 control range bounds as \\x00-\\x1F inside a native class, so a raw control scalar is rejected without a raw regex",
+      "status": "implemented",
+      "evidence": ["corpus.json#raw-control-char", "corpus.json#string-escapes", "corpus.json#multibyte-token-span"],
+      "scope": "json rfc8259+ecma404-2nd syntax profile, measured on the core revision in tools/pyglot-pin.json",
+      "note": "An observed gap when this description was authored: with no scalar escape available in a native class, nothing could name the C0 bounds, so the whole STRING rule was written as a raw regex (README gap G1). Core revision 78c5f7a1d191 added \\xNN and \\u{...} class members and the rule is native now. raw-control-char pins that the bound still rejects a raw U+0000 as a lexical failure; string-escapes and multibyte-token-span pin that the same class still admits every escape form and every multi-byte scalar. A class bound is worth only as much as the cases pinning both sides of it, so both directions are cited."
+    },
+    {
+      "id": "lexer-source.counted-repetition",
+      "construct": "the STRING rule's hex escape carries exactly four digits as a counted repeat (the hex fragment with {4}), written in native notation",
+      "status": "implemented",
+      "evidence": ["corpus.json#invalid-escape", "corpus.json#escaped-lone-surrogate", "corpus.json#string-escapes"],
+      "scope": "json rfc8259+ecma404-2nd syntax profile, measured on the core revision in tools/pyglot-pin.json",
+      "note": "Also formerly an observed gap: without a counted repeat the four-digit cardinality could only be stated inside a raw regex (README gap G2). Core revision 9dba7d00b0a0 added the {m}, {m,n} and {m,} postfix counts, retained as authored rather than expanded into repeated atoms, so the count stays visible in the compiled specification. invalid-escape pins the negative side (a truncated or non-hex escape fails lexically, which is the count doing the work) and escaped-lone-surrogate plus string-escapes the positive side."
     }
   ],
   "covered_constructs": [
@@ -61,6 +74,7 @@
       "ECMA-404 2nd edition (December 2017)"
     ],
     "third_party": "none",
+    "combined_adoption_note": "Migrated to one combined concise source (language.pyglot: a lexer section and a parser section) in the same change that retired the split pair (grammar.pyglot + lexer.lex). Derived from the identity-preserving compatible candidate of the concise-migration package: same eleven terminal identities, same authored rule names, same six grammar components and axiom, no dominance edges in either spelling, and no raw-regex rule left. The declared old-to-new terminal identity mapping is identity on every terminal AND on every authored rule name, which is why the shipped token evidence is byte-equal to the split baseline rather than merely equal under a remapping; the compact candidate, which renames nine of the eleven identities to literal spellings, is the equivalence-proof control and is not shipped. Verification on core dcb2492c through a runner built from pyglot-examples draft 394628da (a working copy of a still-advancing draft whose tip e12d147a19422bcd0e36513d72d70a299ea613b6 differs from that revision only by an added AGENTS.md, with Cargo.lock and all 248 paths under crates/ and tools/ byte-identical (git ls-tree -r), so the cited id names the exact build input): native corpus 41/41 (rc 0); token evidence (--evidence tokens --format json) field-equal against the split baseline across all 404 token observations and all 41 scanner stop records (28 end_of_input, 13 lexical_failure), with no remapping applied to any of the 808 terminal and authored-rule fields; a 57-input boundary battery over the escaped-string, raw-scalar, number and whitespace edges is field-equal too (87 token observations, 29 of them STRING) and agrees with the python oracle on all 57 verdicts; the three-oracle differential unchanged (0 disagreements).",
     "comparator_note": "The core crate's handwritten json.rs / lexer/json.rs / lex/json.rs composition is an independent comparator for Pyglot development. It is not the specification and not this description; it is deliberately not reused here, so that the comparison keeps two independent implementations behind it."
   },
   "license": "MIT OR Apache-2.0",

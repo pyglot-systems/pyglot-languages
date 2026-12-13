@@ -38,13 +38,16 @@ migration, not migration targets. The construct census the concise form must exp
 migration depends on, are recorded in [concise-authoring-requirements.md](concise-authoring-requirements.md).
 Migration is verified, not assumed:
 
-* Two uncompiled JSON candidates exist. The **compatible** candidate combines lexer and parser in one source,
-  preserves the existing emitted terminal identities (`LBRACE`, `RBRACE`, …) and component boundaries (`Member`,
-  `Members`), and uses a native string class that excludes raw C0, quote and reverse solidus and admits
-  precisely the standard single-character escapes plus four hex digits after a literal backslash-u. The **compact** candidate uses
-  literal shorthand and deliberately remaps nine terminals to literal identities (`{`, `}`, `[`, `]`, `,`, `:`,
-  `true`, `false`, `null`) while keeping `Member`/`Members` named, because inlining them would change query and
-  role observations.
+* Two combined JSON candidates were authored from the split pair. The **compatible** candidate combines lexer and
+  parser in one source, preserves the existing emitted terminal identities (`LBRACE`, `RBRACE`, …) and component
+  boundaries (`Member`, `Members`), and uses a native string class that excludes raw C0, quote and reverse solidus and
+  admits precisely the standard single-character escapes plus four hex digits after a literal backslash-u. The
+  **compact** candidate uses literal shorthand and deliberately remaps nine terminals to literal identities (`{`, `}`,
+  `[`, `]`, `,`, `:`, `true`, `false`, `null`) while keeping `Member`/`Members` named, because inlining them would
+  change query and role observations. The difference is not stylistic and the acceptance rule below is what makes
+  that visible: with identities preserved, the compatible candidate's token evidence is *byte-equal* to the retired
+  pair's and needs no declared mapping at all, while the compact candidate is only comparable through a declared
+  nine-entry remapping.
 * Acceptance for any migration is exact accepting-rule-set equivalence by rule identity (or an explicitly
   declared one-to-one mapping for the compact candidate), plus full token sequence/lexeme/span/skip/EOF/error
   spans, parse verdicts, roles/structural-query fixtures and typed diagnostics. Equality of parse verdicts alone
@@ -59,8 +62,20 @@ Migration is verified, not assumed:
   (`LPAREN → "("`, `RPAREN → ")"`, everything else identity; 152 token observations and 31 scanner stop
   records) and the four-way oracle differential stayed at 0 disagreements — the first adoption through the
   gate above, so the declaration of a deliberate terminal identity change is now exercised end to end.
-  JSON, Lua and C# remain to migrate; they keep loading through the split form, which the runner continues
-  to support.
+* **JSON is migrated and verified** (2026-12-13): the compatible combined candidate is the production description
+  (`languages/json/language.pyglot`), and the split pair (`grammar.pyglot` + `lexer.lex`) was retired in the same
+  change after corpus verdicts 41/41 (rc 0) and token evidence that is *byte-equal* to the split baseline — the
+  declared mapping is identity on every terminal and on every authored rule name, so nothing was remapped among the
+  404 token observations (808 terminal/rule fields) or the 41 scanner stop records — plus a 57-input
+  escape/control/number/trivia boundary battery that is field-equal between the two spellings and agrees with the
+  Python oracle on all 57 verdicts, and an unchanged Python/jq differential (41 fixtures, 82 comparisons, 12 asserted
+  documented host divergences, 0 unexplained disagreements). The description's one raw-regex rule is gone: the string
+  rule names its C0 bounds with `\xNN` class members and its escape cardinality with `{4}`, both native at the pinned
+  core revision, so `lexer-source.raw-regex` is no longer a declared capability anywhere in this collection's JSON
+  profile and the two lexer-notation capabilities the rule used to lack are recorded as implemented in the capability
+  matrix. The compact candidate stays the equivalence-proof control, not a shipped file: adopting its nine literal
+  identities is a separate change that must first reconcile the consumers that select `LBRACE`-style names.
+  **Lua and C# remain to migrate**; they keep loading through the split form, which the runner continues to support.
 
 ## Language and profile priorities
 
@@ -77,8 +92,9 @@ the [capability matrix](capability-matrix.md):
 4. **Rust**, **JavaScript**, **TOML** and later — remembered bounded delimiters; parser-selected lexical goals
    and template literals; a low-complexity parallel consumer for the acquisition interface.
 
-Closing the observed gaps already recorded for JSON, Lua and C# is preferred over replacing those descriptions,
-and proceeds alongside migration rather than after it. SQL is planned as one pinned dialect with a syntax-only
+Closing the observed gaps already recorded for Lua and C# is preferred over replacing those descriptions, and
+proceeds alongside migration rather than after it (JSON's one lexical capability gap — the raw string rule — closed
+with its migration, recorded in `languages/json/README.md`). SQL is planned as one pinned dialect with a syntax-only
 oracle. New infrastructure is never a prerequisite for any profile.
 
 ## HTML as a language workload

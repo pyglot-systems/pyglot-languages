@@ -25,11 +25,11 @@ combined `language` source, or a `grammar` + `lexer` pair — and its fixtures
 the directory, and copying or vendoring one language directory keeps it working:
 
 ```sh
-pyglot-lab corpus /path/to/pyglot-languages/languages/json/corpus.json
-pyglot-lab parse  /path/to/pyglot-languages/languages/json/grammar.pyglot \
-                  --lexer /path/to/pyglot-languages/languages/json/lexer.lex \
-                  --input /path/to/pyglot-languages/languages/json/fixtures/valid/object-basic.json
-pyglot-lab corpus /path/to/pyglot-languages/languages/pyglot-query/corpus.json   # combined entry
+pyglot-lab corpus /path/to/pyglot-languages/languages/json/corpus.json                    # combined entry
+pyglot-lab corpus /path/to/pyglot-languages/languages/pyglot-query/corpus.json             # combined entry
+pyglot-lab parse  /path/to/pyglot-languages/languages/csharp/grammar.pyglot \
+                  --lexer /path/to/pyglot-languages/languages/csharp/lexer.lex \
+                  --input /path/to/pyglot-languages/languages/csharp/fixtures/valid/digit-separators.cs
 ```
 
 A development override is the same command against a working checkout of the collection instead of a vendored or
@@ -64,7 +64,12 @@ outside this repository (the rungs and their promotion rules are in `docs/collec
 
 GitHub Actions runs the validator and every `corpus.json` and `coverage-gaps.json` manifest with the runner revision
 from `tools/pyglot-pin.json`, then runs the independent JSON, Lua and C# checks, the pyglot-query oracle differential
-and the Lua consumer tests. The local
+and the Lua consumer tests. One transitional fact about that loop, stated rather than left to a failing job: the two
+combined-form descriptions (`languages/json/`, `languages/pyglot-query/`) name a combined entry that the *published*
+runner revision in the pin predates, so those two manifest steps fail until the pin's runner field moves to a
+published combined-support revision — the verification itself ran against that revision built locally, recorded in each
+description's provenance and in `tools/pyglot-pin.json`'s `core.transitional_note`; pinning an unpublished revision is
+not an option. The local
 commands below make each claim separately visible; every supported host differential asserts documented divergences
 rather than silently tolerating them:
 
@@ -91,12 +96,19 @@ differential requires the reference implementation to keep accepting every one o
 Recognition capability limits found while building these descriptions are recorded in the description that found them
 (the JSON, Lua and pyglot-query `Lexical capability gaps` sections) instead of being worked around silently — for example, Lua
 long-bracket delimiters need remembered state, and a bounded regex for them was measured rather than assumed: it merges
-two adjacent long strings into one token. The pyglot-query record is the mirror case, and the first one closed: four of its
-five lexical rules had to stay raw regex only because the notation at authoring time could not denote the Unicode
-White_Space complement the query syntax is built on (no scalar escapes in native classes; property classes absent
-from the notation and rejected inside negated classes where they exist — a version bound, since later core
-revisions added numeric escapes). The combined concise re-authoring enumerates the set natively, so the query
-description carries no raw-regex rule and declares no `lexer-source.raw-regex` capability; JSON and Lua still do.
+two adjacent long strings into one token. Two of those records are the mirror case — notation gaps rather than language
+limits — and both are now closed. pyglot-query's four raw rules existed only because the notation at authoring time
+could not denote the Unicode White_Space complement the query syntax is built on (no scalar escapes in native
+classes; property classes absent from the notation and rejected inside negated classes where they exist — a version
+bound, since later core revisions added them), and its combined concise re-authoring enumerates the set natively.
+JSON's single raw `STRING` rule closed the same way: it needed scalar escapes to bound the C0 control range inside a
+class (`\x00`–`\x1F`) and a counted repeat to state *exactly* four hex digits after `\u`, and both are native at the
+core revision this collection pins, so that description too carries no raw-regex rule and declares no
+`lexer-source.raw-regex` capability (its README records which core revisions closed which gap, and the corpus pins both
+sides of each boundary). What still carries raw rules is Lua's one `STRING` rule and C#'s nine — and their own gap
+tables name capabilities that have since landed (core revision `52b3ff89bd2c` keeps executable witnesses for exactly
+those native shapes), so those two migrations are open work through the same gate rather than work blocked on core:
+each has to re-measure its own rules at the pinned revision instead of trusting the authoring-time gap table.
 
 [`consumers/lua-long-bracket/`](consumers/lua-long-bracket/README.md) turns that recorded gap into evidence about the
 boundary: with the delimiter count held in host state and the closer question still answered by the pinned generated

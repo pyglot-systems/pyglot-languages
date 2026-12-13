@@ -55,8 +55,8 @@ path supports the construct.
 
 | Capability | `csharp` | `json` | `lua-5.4-expanded` | `pyglot-query` |
 |---|---|---|---|---|
-| `lexer-source.scalar-escapes` | — | — | gap | — |
-| `lexer-source.counted-repetition` | — | — | omit | — |
+| `lexer-source.scalar-escapes` | — | impl | gap | — |
+| `lexer-source.counted-repetition` | — | impl | omit | — |
 | `acquisition.delimiter-parameter` | gap | — | gap | — |
 | `acquisition.nested-mode` | gap | — | — | — |
 | `acquisition.position-participation` | — | — | gap | — |
@@ -83,6 +83,7 @@ for a profile is not assessed for it; the summary grid shows `—`.
 
 | Profile | Status | Construct | Evidence | Scope |
 |---|---|---|---|---|
+| `json` | implemented | the STRING rule's negated class names the C0 control range bounds as \x00-\x1F inside a native class, so a raw control scalar is rejected without a raw regex | `corpus.json#raw-control-char`, `corpus.json#string-escapes`, `corpus.json#multibyte-token-span` — An observed gap when this description was authored: with no scalar escape available in a native class, nothing could name the C0 bounds, so the whole STRING rule was written as a raw regex (README gap G1). Core revision 78c5f7a1d191 added \xNN and \u{...} class members and the rule is native now. raw-control-char pins that the bound still rejects a raw U+0000 as a lexical failure; string-escapes and multibyte-token-span pin that the same class still admits every escape form and every multi-byte scalar. A class bound is worth only as much as the cases pinning both sides of it, so both directions are cited. | json rfc8259+ecma404-2nd syntax profile, measured on the core revision in tools/pyglot-pin.json |
 | `lua-5.4-expanded` | observed-gap | inter-token whitespace must name U+000B and U+000C with named scalar escapes inside a native character class (the same missing notation as README gap G1 for STRING) | `coverage-gaps.json#vertical-tab-whitespace`, `coverage-gaps.json#form-feed-whitespace` — Lua 5.4.9 treats all six scalars as trivia (measured with lua5.4 and luac5.4 -p); the faithful WHITESPACE rule is a one-rule migration once scalar escapes land. Deliberately not a Unicode-whitespace question: U+00A0, U+0085, U+2028 and U+3000 are rejected by Lua 5.4.9 (measured), so a general whitespace class would widen the language in the wrong direction. | Lua 5.4, expanded-syntax profile |
 
 ### `lexer-source.counted-repetition`
@@ -92,6 +93,7 @@ for a profile is not assessed for it; the summary grid shows `—`.
 
 | Profile | Status | Construct | Evidence | Scope |
 |---|---|---|---|---|
+| `json` | implemented | the STRING rule's hex escape carries exactly four digits as a counted repeat (the hex fragment with {4}), written in native notation | `corpus.json#invalid-escape`, `corpus.json#escaped-lone-surrogate`, `corpus.json#string-escapes` — Also formerly an observed gap: without a counted repeat the four-digit cardinality could only be stated inside a raw regex (README gap G2). Core revision 9dba7d00b0a0 added the {m}, {m,n} and {m,} postfix counts, retained as authored rather than expanded into repeated atoms, so the count stays visible in the compiled specification. invalid-escape pins the negative side (a truncated or non-hex escape fails lexically, which is the count doing the work) and escaped-lone-surrogate plus string-escapes the positive side. | json rfc8259+ecma404-2nd syntax profile, measured on the core revision in tools/pyglot-pin.json |
 | `lua-5.4-expanded` | unmeasured-omission | counted repetition {n} and {n,m} (README gap G2), needed to write a one-to-three-digit decimal run natively | `README.md` — Declared as a notation gap in the README's G1-G3 table; unlike the VT/FF whitespace gap it has no witness fixture pinning a source rejection, so it is recorded as an unmeasured omission, not an observed gap. | Lua 5.4, expanded-syntax profile |
 
 ### `acquisition.delimiter-parameter`

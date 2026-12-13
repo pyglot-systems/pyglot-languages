@@ -1,17 +1,17 @@
 # JSON — RFC 8259 / ECMA-404 (2nd edition) syntax profile
 
-Recognition of JSON *syntax*: one Pyglot grammar and one Pyglot lexer that together accept exactly the JSON texts
-of RFC 8259 (which adopts the ECMA-404 grammar and lifts the old "object or array only" top-level restriction).
-Nothing here evaluates numbers, decodes strings, or enforces an encoding policy — those are consumer decisions, and
-the places where that separation matters are stated explicitly below.
+Recognition of JSON *syntax*: one combined Pyglot description — a `lexer` section and a `parser` section in a single
+concise source — that accepts exactly the JSON texts of RFC 8259 (which adopts the ECMA-404 grammar and lifts the old
+"object or array only" top-level restriction). Nothing here evaluates numbers, decodes strings, or enforces an
+encoding policy — those are consumer decisions, and the places where that separation matters are stated explicitly
+below.
 
 | Field | Value |
 |---|---|
 | Identity | `json` / `rfc8259+ecma404-2nd` / profile `syntax` |
 | Subset status | `full-for-profile`: every production of the profile's grammar is covered |
 | Status | `candidate` (see *Status* below for what is missing before `maintained`) |
-| Grammar | `grammar.pyglot` (parser-only: named terminals, no lexical definitions) |
-| Lexer | `lexer.lex` (native Pyglot lexical notation, one raw-regex rule — see *Lexical capability gaps*) |
+| Description | `language.pyglot` (one combined concise source: `lexer` + `parser` sections, no raw-regex rule) |
 | Corpus | `corpus.json` — 17 valid + 24 invalid cases, `pyglot-lab corpus` schema |
 | Oracles | Python `json` (`strict=True`), `jq` — compared by `scripts/check_json_oracle.py` |
 
@@ -19,11 +19,10 @@ the places where that separation matters are stated explicitly below.
 
 ```text
 language.json      manifest: identity, profile, coverage, provenance, corpus and oracle metadata
-grammar.pyglot     syntax: axiom Value, object/array/string/number/literal productions
-lexer.lex          lexical: structural characters, number, string, whitespace skip rule
-corpus.json        runner manifest; resolves grammar, lexer and fixtures inside this directory
-fixtures/valid/    14 JSON texts that must be recognised
-fixtures/invalid/  15 inputs that must be rejected, each with an expected failure category and byte span
+language.pyglot    the description: structural characters, number, string, whitespace skip, and the value grammar
+corpus.json        runner manifest; resolves the description and the fixtures inside this directory
+fixtures/valid/    17 JSON texts that must be recognised
+fixtures/invalid/  24 inputs that must be rejected, each with an expected failure category and byte span
 ```
 
 ## Consuming this description
@@ -32,14 +31,16 @@ The directory is self-contained: `corpus.json` references only files inside it, 
 development override are all used the same way — by explicit path.
 
 ```sh
-pyglot-lab corpus      languages/json/corpus.json
-pyglot-lab parse       languages/json/grammar.pyglot --lexer languages/json/lexer.lex --input languages/json/fixtures/valid/object-basic.json
-pyglot-lab scan        languages/json/lexer.lex --input languages/json/fixtures/valid/unicode-spans.json
+pyglot-lab corpus languages/json/corpus.json                       # 41 conformance cases
+pyglot-lab corpus languages/json/corpus.json --evidence tokens --format json
 ```
 
-`grammar.pyglot` and `lexer.lex` are separate units on purpose: the current loader has no self-identifying combined
-description, so a manifest names each role (`entry.grammar`, `entry.lexer`). Two separate units are equivalent to a
-combined file, and a combined form stays a future manifest-compatible option, not a prerequisite.
+`corpus` is the combined-description entry point: it compiles the single source through the combined front end — one
+scanner plan and one parser plan per manifest, ELR(1) generation included. The `check`/`scan`/`parse`/`search`
+commands still take split-file inputs, so a workflow that needs them must cut the two top-level section bodies out of
+`language.pyglot` itself; that is a transport-level split of the same bytes, not a re-authored description.
+`scripts/check_json_oracle.py` needs no such split: it drives recognition only through `corpus`, which is the command
+that consumes the combined entry.
 
 ## Covered constructs
 
@@ -89,26 +90,126 @@ habits.
 
 ## Lexical capability gaps
 
-The description is authored in **native Pyglot lexical notation** (quoted literals, character classes, reusable
-fragments, sequence/alternation/postfix). `STRING` is the single rule that keeps a whole-rule raw regex, and the
-reasons are capability gaps of the native notation, not author preference:
+**Closed by the combined concise adoption** (see below): the description carries **no raw-regex rule**, and
+`language.json` declares no `lexer-source.raw-regex` capability.
 
-| Gap | Missing capability | Where it bites |
+`STRING` was the one rule the split lexer had to write as a whole-rule raw regex, and the reasons were capability
+gaps of the native notation at authoring time, not preference:
+
+| Gap | Missing capability (then) | Where it bit |
 |---|---|---|
-| G1 | hex/Unicode scalar escapes in character classes (`\xNN`, `\u{…}`): the supported escape set is `\t \n \r \\ \" \] \[ \- \^`, so the class bounds U+0000 and U+001F of `[^"\\\x00-\x1F]` cannot be written at all | `STRING` unescaped-character class |
-| G2 | counted repetition (`{n}`, `{n,m}`): only `?`, `*`, `+` exist | `\u` + exactly four hex digits (and Lua's `\ooo`, `\xNN`, `\u{…}`) |
-| G3 | a raw regex is a whole-rule pattern only — it cannot be combined with native atoms nor used inside a `fragment` | one un-expressible sub-class (G1) forces the *entire* `STRING` rule opaque, losing named-fragment structure for the escape alternatives that *are* native |
+| G1 | hex/Unicode scalar escapes in character classes (`\xNN`, `\u{…}`): the supported escape set was `\t \n \r \\ \" \] \[ \- \^`, so the class bounds U+0000 and U+001F of `[^"\\\x00-\x1F]` could not be written at all | `STRING` unescaped-character class |
+| G2 | counted repetition (`{n}`, `{n,m}`): only `?`, `*`, `+` existed | `\u` + exactly four hex digits (and Lua's `\ooo`, `\xNN`, `\u{…}`) |
+| G3 | a raw regex was a whole-rule pattern only — it could not be combined with native atoms nor used inside a `fragment` | one un-expressible sub-class (G1) forced the *entire* `STRING` rule opaque, losing named-fragment structure for the escape alternatives that *were* native |
 
-`NUMBER` and `WHITESPACE` were rewritten natively (a `fragment DIGIT` plus classes and postfix) and are
-token-equivalent to the raw-regex originals: identical terminal streams, byte spans and lexemes on every fixture in
-this corpus. The manifest lists `lexer-source.raw-regex` as a required capability so the dependency is visible
-rather than implicit.
+All three are closed at the core revision named in `tools/pyglot-pin.json`: `78c5f7a1d191` added `\xNN` and `\u{…}`
+members to native classes (and refuses unencodable scalars where they are written), and `9dba7d00b0a0` added the
+`{m}`, `{m,n}` and `{m,}` postfix counts, kept as authored counts in the compiled specification rather than expanded
+into repeated atoms. G3 then disappears with the other two: a rule with no inexpressible atom has no reason to be
+opaque. The same three capabilities are recorded as measured facts against this profile in the
+[capability matrix](../../docs/capability-matrix.md) (`lexer-source.scalar-escapes`,
+`lexer-source.counted-repetition`), each pinned by corpus cases on both sides of the boundary it states.
+
+Core migrated its own production JSON scanner to the native shape at `f4516f921b6d`, and it is worth recording *how*
+that was justified, because this rule rests on the same kind of argument: the change keeps the former raw patterns in
+its test module as the reference side of a differential that compares the two scanners on token identity, token spans
+and stop reason over every fixture the workload carries plus exhaustive short words over the number and string
+alphabets. A widened escape set or a shifted C0 bound is a divergent token stream there, not a review argument.
+
+`NUMBER` and `WHITESPACE` were already native before the migration (a `fragment DIGIT` plus classes and postfixes),
+and remain byte-for-byte the same rules here; `fragment HEX` is new only because the counted escape now names its
+digit class. `NUMBER`'s spelling is unchanged by the migration, so the leading-zero behaviour described under
+*Corpus* is unaffected.
+
+## Combined concise adoption
+
+The production description is one combined concise source, `language.pyglot`: a `lexer` section and a `parser`
+section in a single file, compiled through the combined source front end into the same scanner plan and parser plan
+the former split pair (`grammar.pyglot` + `lexer.lex`) produced. The pair was retired in the same change that adopted
+the combined file; its semantic commentary lives on in the combined file's comments, and its verification history
+stays in this README and the `language.json` provenance notes.
+
+Concise constructs the description uses:
+
+| Construct | Where | Replaces |
+|---|---|---|
+| Named literal rules, implicit emit | `LBRACE = "{"` … `NULL = "null"` | `LBRACE = "{" -> LBRACE` … (the arrow was redundant: the terminal identity is the rule name) |
+| `fragment` with a native negated class containing scalar escapes | `STRING`, with `[^\"\\\x00-\x1F]` | the whole-rule raw regex `/"(?:[^"\\\x00-\x1F]|\\["\\\/bfnrt]|\\u[0-9A-Fa-f]{4})*"/` |
+| Counted repetition on a fragment reference | `HEX{4}` in `STRING` | the raw regex's `[0-9A-Fa-f]{4}` |
+| Native class + postfixes + fragments | `NUMBER`, `WHITESPACE` | unchanged: the pair already wrote these natively |
+| Optional contents and grouping in grammar productions | `Object`, `Members`, `Array`, `Elements` | unchanged |
+
+**No terminal identity changes.** Every terminal identity and every authored rule name the pair emitted is preserved
+(`LBRACE`, `RBRACE`, `LBRACKET`, `RBRACKET`, `COMMA`, `COLON`, `STRING`, `NUMBER`, `TRUE`, `FALSE`, `NULL`), so the
+declared old-to-new mapping — the adoption contract a comparing tool must supply, because the runner never infers one
+— is:
+
+```text
+every terminal identity → itself    every authored rule name → itself
+```
+
+applied to both the `terminal` and the `rule` field of every token observation. This is why the shipped evidence is
+not merely equal *under a mapping* but byte-equal to the retired pair's evidence: the mapping is the identity, so
+anything a consumer selects by name (`LBRACE` in a query, a highlighter's token table) keeps working unchanged. The
+compact candidate of the same migration package instead spells the nine structural rules as bare literals
+(`"{"`, `"}"`, `"["`, `"]"`, `","`, `":"`, `"true"`, `"false"`, `"null"`), which renames nine of the eleven terminal
+identities to literal spellings — core's own internal JSON scanner uses exactly that vocabulary, which is why the
+variant exists and why the choice has to be stated rather than assumed. Renaming the whole structural vocabulary is
+not a spelling change, and its own header records that adopting it needs consumer reconciliation first, so the
+compact variant is the equivalence-proof control here and is not a shipped file.
+
+**No lexical dominance either way.** Neither spelling declares a dominance edge: this profile has no identifier-shaped
+rule, so no two rules can match the same input at equal length, and longest-match arbitration is total. That was
+measured, not assumed: a three-case arbitration run over `[truex]`, `[falsey]` and `[nullex]` — executed against the
+retired pair and against the combined file — gives `TRUE`/`FALSE`/`NULL` followed by a `lexical_failure` at the byte
+after the keyword, with identical token spans and identical stop records on both sides (3/3, rc 0). Those three inputs
+are *not* in `corpus.json`: the shipped corpus carries no keyword-prefix case, so this arbitration is migration
+evidence rather than a maintained conformance claim.
+
+**Verification (reproducible).** A `pyglot-lab` built from the combined-support runner revision (see
+*Provenance and license* for the exact verified revisions):
+
+```sh
+# 1. native corpus parity under the combined entry: 41/41, rc 0
+#    (this profile declares no host resource policy, so there is no resource-policy
+#     manifest to run: recognition-only, nothing here bounds size or nesting)
+pyglot-lab corpus languages/json/corpus.json
+
+# 2. evidence parity under the declared mapping: capture token evidence for the
+#    retired split baseline (recovered from the history that retired it: parent
+#    revision a711a6ff71e4, files languages/json/grammar.pyglot and lexer.lex with
+#    their split-form corpus.json) and for the combined file, apply the mapping to
+#    the baseline's terminal AND rule identities, and require field-equal JSON
+#    payloads -- 404 token observations (808 mapped fields) and 41 scanner stop
+#    records (28 end_of_input, 13 lexical_failure) across the 41 cases.
+pyglot-lab corpus SPLIT-BASELINE.json --evidence tokens --format json
+pyglot-lab corpus languages/json/corpus.json --evidence tokens --format json
+
+# 3. the independent differential (corpus claim, Pyglot verdict, Python, jq) is
+#    unchanged: 41 fixtures, 82 oracle comparisons,
+#    70 agreeing, 12 asserted documented divergences, 0 unexplained disagreements
+PYGLOT_LAB="$PYGLOT_LAB" python3 scripts/check_json_oracle.py
+
+# 4. collection validation, which re-renders the capability matrix and fails on drift
+python3 scripts/validate_collection.py
+```
+
+Beyond the corpus, equivalence of the two `STRING` spellings was checked on a 57-input boundary battery aimed at
+exactly the migrated rule and the rules beside it: every escape form, four-hex cardinality from both sides
+(`"\u12"`, `"\u123"`, `"\u12g4"`, `"\u00"`), the raw-scalar boundary scalars (U+0000, U+001F, U+007F, U+0080),
+backslash/EOF edges (`"a\`, `"a\"`, `"abc`), the trivia boundary (U+000B, U+000C, U+00A0 between tokens) and the
+number edges (`01`, `00`, `.5`, `+1`, `1e`, `1.`, `-`). The battery's accepted/rejected claims come from
+`json.loads(strict=True)` (the battery contains no case in the BOM/stream-framing/surrogate divergence classes), the
+runner agreed with the oracle on all 57 verdicts, and the two spellings' evidence payloads were field-equal over all
+57 cases — 87 token observations, 29 of them `STRING`, 27 lexical-failure stops. That battery was a migration
+verification run against the retired pair, kept out of the repository per the collection's fixture policy; the corpus
+and the boundary cases it pins are the durable claims.
 
 ## Corpus
 
-`corpus.json` uses the `pyglot-lab` corpus schema (`grammar`, `lexer`, `cases[]` with `name`, `input`, `accepted`,
-optional `failure_kind` and `span`), keeps every path inside this directory, and pins **byte spans** for all
-failures. `fixtures/invalid/empty-file.txt` uses `.txt` because it is not a JSON document at all — an empty input,
+`corpus.json` uses the `pyglot-lab` corpus schema (`language`, `cases[]` with `name`, `input`, `accepted`, optional
+`failure_kind` and `span`), keeps every path inside this directory, and pins **byte spans** for all failures.
+`fixtures/invalid/empty-file.txt` uses `.txt` because it is not a JSON document at all — an empty input,
 whose only assertion is `early_eof` at 0..0.
 
 ```sh
@@ -192,17 +293,28 @@ spans, so span evidence stays Pyglot-side.
 
 The Pyglot core ships no command-line front end: its workspace declares no `[[bin]]`, and its `json` example calls a
 handwritten parser instead of loading a description. Recognition evidence therefore runs through `pyglot-lab`, the
-one consumer that loads an authored grammar+lexer pair and drives the real scanner and parser over a corpus:
+one consumer that loads an authored description and drives the real scanner and parser over a corpus:
 
 ```sh
-pyglot-lab corpus languages/json/corpus.json                       # 29 passed, 0 failed
-pyglot-lab parse  languages/json/grammar.pyglot --lexer languages/json/lexer.lex --input <file> --format json
+pyglot-lab corpus languages/json/corpus.json                        # corpus: 41 passed, 0 failed
+pyglot-lab corpus languages/json/corpus.json --evidence tokens --format json   # per-token spans and identities
 ```
 
-The pinned revision is declared once, in `tools/pyglot-pin.json`. What a core CLI still needs — the loader API is
-already sufficient — is a *language source* that resolves `json` (or `json@rfc8259+ecma404-2nd`) to a directory of
-this collection, manifest-driven loading of the `entry.grammar` / `entry.lexer` roles instead of two hand-supplied
-paths, and a `--language` flag on a parse/query binary.
+The pinned revisions are declared in `tools/pyglot-pin.json`. Two facts about them belong here rather than in a
+footnote: the core field names `dcb2492c5010ce1499e8e94865930525215a052d`, the revision this description was verified
+on and the one that carries the native notation `STRING` now uses; the runner field still names the *published*
+pre-combined revision `5370e6bdeb8af7d72c833001d7cb7950e66a3fad`, whose `corpus` command cannot load a combined
+manifest. The verification above therefore ran on a `pyglot-lab` built from the combined-support runner revision
+`394628dafd23963fc33819a020deb93c604a05a3`, which is not published, and the pin deliberately does not name an
+unpublished revision. That id is a working copy of a draft that is still advancing; its tip
+`e12d147a19422bcd0e36513d72d70a299ea613b6` differs from it
+only by an added `AGENTS.md` — `Cargo.lock` and all 248 paths under `crates/` and `tools/` byte-identical (`git ls-tree -r`) — so the
+cited id names the exact build input and rebuilding either tip gives the same program. The consequence for CI stays
+the same either way, so **the CI corpus step for this description runs green only once the maintainer bumps the
+pin's runner field to a published combined-support revision** (`tools/pyglot-pin.json`, `core.transitional_note`).
+What a core CLI still needs — the loader API is already sufficient — is a *language source* that resolves `json` (or
+`json@rfc8259+ecma404-2nd`) to a directory of this collection, manifest-driven loading of the `entry.language` role,
+and a `--language` flag on a parse/query binary.
 
 ## Provenance and license
 
@@ -211,6 +323,18 @@ paths, and a `--language` flag on a parse/query binary.
   notation as described above. Authored in-house, no third-party material.
 - Eight corpus fixtures byte-identical to `pyglot` core `core/tests/fixtures/json/` at revision
   `59e30633483d55248a426318169336657c077aa9`.
+- **Combined adoption (2026-12-13).** The two files became the combined concise source `language.pyglot` — the
+  identity-preserving compatible candidate of the concise-migration package, with the split pair's semantic commentary
+  merged in and the candidate's provenance header comments stripped — and the pair was retired in the same change.
+  Verified on core `dcb2492c5010ce1499e8e94865930525215a052d` through a `pyglot-lab` built from pyglot-examples
+  `394628dafd23963fc33819a020deb93c604a05a3`: corpus 41/41 (rc 0); token evidence field-equal to the split baseline
+  under the identity mapping (404 token observations, 808 mapped fields, 41 stop records) and byte-equal as payloads,
+  which is what an identity mapping buys; the oracle differential unchanged (41 fixtures, 82 oracle comparisons,
+  70 agreeing, 12 asserted documented divergences, 0 unexplained disagreements). The native notation the rule now uses
+  is not incidental to this description: `78c5f7a1d191` (scalar escapes in classes), `9dba7d00b0a0` (counted
+  repetition), `52b3ff89bd2c` (executable witnesses for the shapes the raw-regex consumers claimed they needed) and
+  `f4516f921b6d` (core's own JSON scanner authored natively, raw patterns retained as its differential reference) are
+  all ancestors of the pinned core revision and of `main`.
 - Dual-licensed MIT OR Apache-2.0 (repository `LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE`).
 
 ## Status
@@ -223,3 +347,8 @@ paths, and a `--language` flag on a parse/query binary.
 2. compatibility verification against the pinned Pyglot revision must run continuously rather than as a local
    script, and
 3. `language.json` `consumers.known` must be non-empty.
+
+One consumer-visible consequence of the combined form is transitional and belongs to the maintainer's pin, not to
+this description: the corpus manifest names the combined entry, which the pre-combined runner revision named by
+`tools/pyglot-pin.json` cannot load. Item 2 therefore cannot run green for this description until that runner field
+names a *published* combined-support revision.

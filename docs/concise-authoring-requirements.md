@@ -108,6 +108,20 @@ concise rewrite that removes or hides the hatch while these gaps stay open makes
 un-migratable and is a regression against the current native form. This witness does not decide which; it names
 the constraint so the decision is made in core, where the lexical frontend lives.
 
+**Status at the current pin (2026-12-13) — the snapshot above is frozen, the gaps are not.** The counts and the
+`Rules it currently forces raw` column stay as authored above, per the snapshot note at the top of this document.
+Since it was written, two of the four descriptions have migrated and neither keeps a raw rule: pyglot-query (four raw
+rules → zero, enumerating White_Space natively) and JSON (one raw rule → zero: `STRING` now bounds its C0 range with
+`\x00`/`\x1F` class members and states the escape cardinality with `HEX{4}`). G1 and G2 are therefore closed at the
+pinned core revision — `78c5f7a1d191` added `\xNN`/`\u{…}` scalar members to native classes, `9dba7d00b0a0` added
+`{m}`, `{m,n}` and `{m,}`, and `52b3ff89bd2c` keeps executable witnesses for the shapes the raw-regex consumers'
+comments claimed they needed — which is M2's second branch discharged for those two descriptions. What the snapshot's
+15 raw rules leave standing now is **10: C# 9 and Lua 1** (measured against the tree, not against this table). Their
+own gap tables cite capabilities from the same set that has since landed, so their migrations must re-measure their
+rules at the pinned revision instead of inheriting the authoring-time refusals recorded above; the one sub-gap this
+document does *not* see closed anywhere is a property member inside a *negated* class, still recorded as gated in
+`languages/pyglot-query/README.md`.
+
 **M3 — A concise rewrite is spelling-only and must reproduce the census 1:1.** Per the roadmap acceptance rule, a
 concise form may change terminal spelling but must preserve terminal identities, component boundaries, dominance
 outcomes and the token/span/role observations the corpus and structural fixtures pin (the roadmap's "compatible"
