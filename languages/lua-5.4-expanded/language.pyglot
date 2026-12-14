@@ -249,7 +249,11 @@ SEMI = ";"
 # level-delimited `--[==[ ... ]==]` forms are NOT modelled (README, "Known
 # unsupported"), which is why a `--` at the start of a block comment swallows only
 # its first line and the corpus records the resulting failure instead of hiding it.
-LINE_COMMENT = "-" "-" [^\r \n]* -> skip
+# The opener is spelled as the one two-character literal it matches: the pinned
+# reader accepts the counted `"-"{2}` and the split `"-" "-"` with the same accepted
+# set and byte-identical token evidence, so nothing but the notation distinguishes
+# them and the shortest honest spelling wins (README, "Combined concise adoption").
+LINE_COMMENT = "--" [^\r \n]* -> skip
 # Exactly the four scalars this profile accepts as trivia. Lua 5.4.9 also treats
 # U+000B and U+000C as whitespace (measured, and pinned as a declared gap), so this
 # narrower class is a deliberate coverage limit of the description, not a notation

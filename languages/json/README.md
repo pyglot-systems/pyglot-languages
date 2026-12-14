@@ -166,6 +166,39 @@ after the keyword, with identical token spans and identical stop records on both
 are *not* in `corpus.json`: the shipped corpus carries no keyword-prefix case, so this arbitration is migration
 evidence rather than a maintained conformance claim.
 
+**Concise vocabulary audit (2026-12-14).** The file was re-read against the concise surface the pairing in
+[`tools/pyglot-pin.json`](../../tools/pyglot-pin.json) names — not against what the migration happened to adopt — to
+ask whether any rule here spends more vocabulary than the construct it expresses. Nothing is convertible here:
+`fragment DIGIT` and `fragment HEX`, the counted `HEX{4}`, the negated class with scalar escapes in `STRING`, the
+`["+" "-"]` and `[eE]` classes and `[\x20\t\r\n]+ -> skip` are already that surface's spellings. Nothing is left to
+introduce either: the only sub-expressions a rule here reuses at all — the digit class and the hex-digit class — are
+already fragments, and no rule repeats an atom in a position where a count would state a cardinality the postfixes do
+not already state (`NUMBER`'s three `DIGIT` uses carry two distinct postfixes — `DIGIT*`, `DIGIT+`, `DIGIT+`). The two devices that would shorten
+the file are refused on identity grounds, measured on both shipped evidence fields rather than argued:
+
+* **A literal member group.** `group Structural` carrying the nine structural and literal members is the compact
+  candidate's vocabulary, and it is not a re-spelling of the nine named rules. Spelled as bare literals it does not
+  compile in this profile at all: the productions reference `TRUE` by name while the group emits literal-shaped
+  terminals, and the reader refuses with `UndefinedReference("TRUE")`. Spelled with a per-member arrow
+  (`"{" -> LBRACE`) it compiles and the accepted language is unchanged — 41/41 with the `terminal`, `span` and `lexeme`
+  of all 404 observations byte-equal to this file's — but a group member's *authored rule name* is its decoded
+  spelling, so the `rule` field of 261 observations across 27 of the 41 cases renames (`LBRACE` → `{`). The declared
+  mapping is the identity on both fields, so the group form is refused for the same reason the compact candidate is:
+  it renames what a consumer selects on. A group placed after an implicit-emit rule or a `fragment` additionally needs
+  the `;` hard separator on the preceding declaration, or the reader reads the `group` header as a continuation of
+  that pattern — refusing `UndefinedReference` on the preceding declaration's terminal when the swallowed pattern ends
+  an implicit-emit rule, and `ExpectedDeclarationSeparator` when it lands inside a `fragment` (`UnknownDefinition {
+  name: "group", … }` appears only in the rarer placement where the swallowed rule's own terminal stays unreferenced);
+  the position this block occupies, right after the leading
+  commentary, is one the reader accepts without it.
+* **A quoted literal in a production.** `Value = Object | Array | STRING | NUMBER | "true" | "false" | "null"` links
+  the terminal whose identity *is* that literal spelling, not the rule that happens to match it, so it is unreachable
+  while the lexical rules are named: the same reader refuses `LinkedTerminalWithoutProducer("true")` against a scanner
+  that emits `TRUE`. A production literal is therefore not a shortcut to a named terminal, only a second way to name an
+  anonymous one.
+
+No conversion was shipped from this audit and no identity moved; the audit's product is the two refusals above.
+
 **Verification (reproducible).** A `pyglot-lab` built from the combined-support runner revision (see
 *Provenance and license* for the exact verified revisions):
 

@@ -413,7 +413,7 @@ Concise constructs the description uses:
 | `fragment` + negated class + escapes | `LONG_DECIMAL_ESCAPE`, `SHORT_DECIMAL_ESCAPE`, `NONDECIMAL_ESCAPE`, `DOUBLE_NONDIGIT_UNIT`, `SINGLE_NONDIGIT_UNIT`, `DOUBLE_QUOTED_BODY`, `SINGLE_QUOTED_BODY`; `STRING` is the double-quoted form, alternated with the single-quoted one | the whole-rule raw regex that `STRING` was |
 | Counted repetition on a fragment reference | `DIGIT{1,2}` for the short `\ddd`, `DIGIT{2}` inside the bounded three-digit form, `HEXDIGIT{2}` for `\xHH` | the raw regex's `[0-9]{1,3}` and `[0-9a-fA-F]{2}` |
 | Named scalar escapes inside a class | `STRING`'s `\z` run `[" " \t \r \n \v \f]*`; the body classes' `\"`, `\\`, `\r`, `\n` | the raw regex's escape and control spellings |
-| Native classes, postfixes, skips | `NAME`, `NUMBER`, `LINE_COMMENT`, `WHITESPACE` | unchanged: the pair already wrote these natively |
+| Native classes, postfixes, skips | `NAME`, `NUMBER`, `LINE_COMMENT`, `WHITESPACE` | unchanged: the pair already wrote these natively (`LINE_COMMENT`'s opener has since been merged from `"-" "-"` into the one literal `"--"`, byte-identical evidence — see the vocabulary audit below) |
 | Pairwise dominance | the 22 `KEYWORD > NAME` edges | unchanged, restated verbatim |
 | Optional and grouping in productions | `Chunk`, `Block`, `PrefixExpr`, the precedence chain | unchanged: 53 productions, `axiom Chunk` |
 | Explicit `terminal NAME` declarations | *(none)* | the pair's 58 declarations: in a combined source the grammar resolver binds a production's terminal references to the terminals the lexical rules emit, and still refuses a literal the scanner cannot produce |
@@ -445,6 +445,60 @@ carried over verbatim. That was exercised rather than assumed — `truex`, `endi
 `functionary`, `endof_file`, plus `end` and `not` standing alone — and both spellings produce the same terminals, spans
 and stop records. Those inputs are migration evidence, not shipped corpus cases: `corpus.json` has no keyword-prefix
 case, so this stays a recorded measurement rather than a maintained conformance claim.
+
+**Concise vocabulary audit (2026-12-14).** The file was re-read against the whole concise surface the pairing in
+[`tools/pyglot-pin.json`](../../tools/pyglot-pin.json) names — not only the constructs the migration adopted — to ask
+which rule spends more vocabulary than the construct it expresses. One conversion survived; the rest were refused on
+identity grounds, measured on both shipped evidence fields.
+
+* **Adopted: the line-comment opener as one literal.** `LINE_COMMENT = "-" "-" [^\r \n]* -> skip` became
+  `LINE_COMMENT = "--" [^\r \n]* -> skip`. The rule name, its `-> skip` disposition, the accepted language and every
+  identity are untouched: both manifests were captured with token evidence before and after and the payloads are
+  byte-equal, not merely equal under a mapping — 34/34 and 7/7, 1618 and 134 token observations, 3236 and 268
+  terminal-plus-rule fields, the same stop records. That hyphen pair was the only adjacent repeat of an identical atom
+  in either audited description — a scan of both files finds no other one — so it is the single place where the
+  concise surface has a shorter spelling that leaves both identity fields untouched; `"-"{2}` was measured too and is
+  equally byte-equal, and the single literal is what the comment opener actually is, so the count would state a
+  cardinality the spelling already states. The collection's other line-comment rule spells its opener the same way
+  (`"//"` in the C# profile).
+* **Refused: the keyword block as a group with group-to-rule dominance.** `group Reserved` over the 22 keywords with
+  the 22 edges collapsed to one `Reserved > NAME` line expresses exactly the same arbitration — the group operand
+  expands to the same 22 directed pairs — and the accepted language is untouched. What moves is the authored rule
+  identity: a group member is a literal shorthand, and a shorthand's authored rule name is its decoded spelling. With
+  the disposition arrow kept (`"local" -> LOCAL`) all 34/34 and 7/7 cases still pass and the `terminal`, `lexeme` and
+  `span` of every one of the 1618 + 134 observations stay byte-equal, while the `rule` field renames on 221
+  observations across 34/34 corpus cases and 32 more across 6/7 gap cases (`LOCAL` → `local`, 21 distinct spellings);
+  without the arrow the terminal renames too, and the productions stop resolving. The declared mapping is the identity
+  on both fields, so the pairwise spelling stays. That the group operand really does carry the same arbitration was
+  checked rather than inferred: on a twelve-word battery — `truex`, `endian`, `nilish`, `do_underscore`,
+  `functionary`, `endof_file`, `localx`, `gotox`, `whilex`, plus bare `end`, `not`, `and` — the group form and the
+  pairwise spelling emit the same nine `NAME` and three keyword terminals with identical spans. Those inputs are audit
+  evidence, not shipped cases: `corpus.json` carries no keyword-prefix case, so they pin the shape of the refusal, not
+  a maintained conformance claim. The battery was re-executed against the shipped file after the opener merge: the
+  12 inputs still produce exactly 12 token observations — nine `NAME` plus the `END`, `NOT` and `AND` terminals,
+  every stop `end_of_input` — byte-identical to the pre-change capture, as expected from a spelling change confined
+  to a skipped rule.
+* **Refused: production literals.** Rewriting `AndExpr = CompareExpr (AND CompareExpr)*` to spell its keyword as the
+  quoted literal `AndExpr = CompareExpr ("and" CompareExpr)*` is not a shorter route to the `AND` terminal: a
+  production literal links the terminal whose identity *is* that spelling, which is exactly why the resolver still
+  refuses a literal no lexical rule produces — measured on this file as
+  `GrammarSourceError { kind: LinkedTerminalWithoutProducer("and") }`. Using production literals at all means renaming
+  the 22 keyword terminals, and `LOCAL`/`GOTO`/`END` are what consumers select on.
+* **No change: fragments, counts and classes.** The 14 fragments, `DIGIT{1,2}`, `DIGIT{2}`, `HEXDIGIT{2}` and the
+  scalar-escape classes are already the concise spelling, and the two places where sharing a fragment would look like
+  an improvement are deliberate non-shares: the `\z` run class is six scalars where the trivia rule is four, and the
+  two escape bodies keep separate classes because their excluded sets differ. A `group Punctuation` over the 33
+  operator and punctuation rules was measured rather than assumed, and behaves exactly as the keywords do: it compiles
+  and every terminal, span and lexeme stays byte-equal over both manifests (34/34 and 7/7), while the `rule` field
+  renames on 699 observations across 34/34 corpus cases and 60 more across 5/7 gap cases, all 33 names becoming their
+  literal spellings. It would additionally need the `;` hard separator, because at the pinned reader a `group` header
+  following an implicit-emit rule or a `fragment` is read as a continuation of that declaration's pattern rather than
+  as a declaration — refusing `UndefinedReference` on the preceding declaration's terminal (observed on `NOT`,
+  `STRING`, `SEMI` placements) and `ExpectedDeclarationSeparator` when the header lands inside a `fragment`
+  (`UnknownDefinition { name: "group", … }` appears only in the rarer placement where the swallowed rule's own
+  terminal stays unreferenced). Together the two group candidates on this
+  file would rename 1012 of the 1752 rule identities these two manifests publish — 221 + 32 keyword observations and
+  699 + 60 operator observations — for no gain in what the description says.
 
 **Verification (reproducible).** Recorded with a `pyglot-lab` built from the combined-support runner revision the
 collection pinned at the time of the migration — pyglot-examples draft `02b595a6387082edb717b07cde8f54ac0c08693b`,
