@@ -57,6 +57,11 @@
       "accepted": true
     },
     {
+      "name": "string-decimal-escape-boundary",
+      "input": "fixtures/valid/string-decimal-escape-boundary.lua",
+      "accepted": true
+    },
+    {
       "name": "string-z-end-of-string",
       "input": "fixtures/valid/string-z-end-of-string.lua",
       "accepted": true
@@ -104,6 +109,56 @@
       "span": {
         "start": 156,
         "end": 156
+      }
+    },
+    {
+      "name": "decimal-escape-digits-no-lookback",
+      "input": "fixtures/invalid/decimal-escape-digits-no-lookback.lua",
+      "accepted": false,
+      "failure_kind": "lexical_failure",
+      "span": {
+        "start": 22,
+        "end": 23
+      }
+    },
+    {
+      "name": "decimal-escape-greedy-before-value",
+      "input": "fixtures/invalid/decimal-escape-greedy-before-value.lua",
+      "accepted": false,
+      "failure_kind": "lexical_failure",
+      "span": {
+        "start": 17,
+        "end": 18
+      }
+    },
+    {
+      "name": "decimal-escape-out-of-range",
+      "input": "fixtures/invalid/decimal-escape-out-of-range.lua",
+      "accepted": false,
+      "failure_kind": "lexical_failure",
+      "span": {
+        "start": 21,
+        "end": 22
+      }
+    },
+    {
+      "name": "decimal-escape-too-large",
+      "input": "fixtures/invalid/decimal-escape-too-large.lua",
+      "accepted": false,
+      "failure_kind": "lexical_failure",
+      "span": {
+        "start": 16,
+        "end": 17
+      }
+    },
+    {
+      "name": "decimal-escape-too-large-single-quoted",
+      "input": "fixtures/invalid/decimal-escape-too-large-single-quoted.lua",
+      "accepted": false,
+      "failure_kind": "lexical_failure",
+      "span": {
+        "start": 16,
+        "end": 17
       }
     },
     {

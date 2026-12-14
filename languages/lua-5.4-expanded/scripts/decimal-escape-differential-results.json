@@ -1,0 +1,263 @@
+{
+  "_comment": "Recorded output of the committed differential, as executed. This file is evidence: decimal_escape_differential.py never reads it, and its assertions come from the runs it performs. Regenerate with the commands in `reproduction` and compare. Field names here are curated for readability relative to the raw `--record` output (for example `runner_passed`, `disagreements_with_reference` and the `report_route_a`/`report_route_b` nesting are display names); the values are verbatim from the recorded runs.",
+  "generated_by": "languages/lua-5.4-expanded/scripts/decimal_escape_differential.py",
+  "language": "languages/lua-5.4-expanded/language.pyglot",
+  "language_sha256": "3133ade09d089715363e6c652866089c5be7054d12d89909db98591c4fb40094",
+  "reference_compiler": "Lua 5.4.9  Copyright (C) 1994-2026 Lua.org, PUC-Rio",
+  "runner_routes": {
+    "route_a": "pyglot-examples draft 02b595a6387082edb717b07cde8f54ac0c08693b, linking core 2366c222db7a473b63dc796d892bbe7ac672fad3",
+    "route_b": "the same examples tree with the core dependency rewritten to the pinned core dcb2492c5010ce1499e8e94865930525215a052d named in tools/pyglot-pin.json",
+    "reports_identical": true
+  },
+  "reproduction": [
+    "python3 languages/lua-5.4-expanded/scripts/decimal_escape_differential.py --lab \"$PYGLOT_LAB\" --families",
+    "python3 languages/lua-5.4-expanded/scripts/decimal_escape_differential.py --lab \"$PYGLOT_LAB\" --shape all",
+    "python3 languages/lua-5.4-expanded/scripts/decimal_escape_differential.py --lab \"$PYGLOT_LAB\" --probe-edges"
+  ],
+  "inputs": {
+    "cases": 5536,
+    "distinct_bodies": 4996,
+    "mix_seed": 20261214,
+    "families": {
+      "d1": 10,
+      "d1x": 10,
+      "d2": 100,
+      "d2tail": 300,
+      "d2x": 100,
+      "d3": 1000,
+      "d3plus": 1000,
+      "d4": 1516,
+      "mix": 1500
+    },
+    "family_definitions": {
+      "d1": "every one-digit escape \\0..\\9 (10)",
+      "d1x": "each of d1 followed by the letter x (10)",
+      "d2": "every zero-padded two-digit escape \\00..\\99, so \\09 included (100)",
+      "d2x": "each of d2 followed by x (100)",
+      "d2tail": "each two-digit escape followed by 9, 99 and 999 (100 * 3 = 300)",
+      "d3": "every value 000..999 as a three-digit escape (1000)",
+      "d3plus": "each of d3 with a fourth digit appended (1000)",
+      "d4": "four-digit runs with v % 7 == 0 (1429) union the band 2500..2600 (87 new) = 1516",
+      "mix": "seeded literals over a 26-unit escape alphabet, sampled with replacement (1500)"
+    },
+    "reference_verdicts": {
+      "accept": 2334,
+      "reject": 3202
+    },
+    "procedural_verdict_model": {
+      "agreeing_inputs": 5536,
+      "disagreeing_bodies": [],
+      "note": "an independent greedy three-digit-then-value model of lstring.c read_escape, never the shipped description; it exists so the input set is known to exercise both sides of the boundary before any runner is involved"
+    }
+  },
+  "shapes": {
+    "report_route_a": [
+      {
+        "shape": "shipped",
+        "spelling": "LONG_DECIMAL_ESCAPE (value-bound) + SHORT_DECIMAL_ESCAPE that may only be followed by a non-digit unit -- the shipped rule",
+        "cases": 5536,
+        "runner_passed": 5536,
+        "runner_failed": 0,
+        "disagreements_with_reference": 0,
+        "disagreement_directions": {},
+        "shortest_disagreeing_body": null,
+        "expected_disagreements_asserted_by_script": 0
+      },
+      {
+        "shape": "unbounded",
+        "spelling": "DIGIT{1,3}: what shipped before this change",
+        "cases": 5536,
+        "runner_passed": 2334,
+        "runner_failed": 3202,
+        "disagreements_with_reference": 3202,
+        "disagreement_directions": {
+          "luac=reject / description_accepted=True": 3202
+        },
+        "shortest_disagreeing_body": "\\256",
+        "expected_disagreements_asserted_by_script": 3202
+      },
+      {
+        "shape": "long-only",
+        "spelling": "the value-bound escape with no short escape beside it",
+        "cases": 5536,
+        "runner_passed": 4626,
+        "runner_failed": 910,
+        "disagreements_with_reference": 910,
+        "disagreement_directions": {
+          "luac=accept / description_accepted=False": 910
+        },
+        "shortest_disagreeing_body": "\\0",
+        "expected_disagreements_asserted_by_script": 910
+      },
+      {
+        "shape": "long-short-union",
+        "spelling": "the value-bound escape and a bare short escape, body unchanged",
+        "cases": 5536,
+        "runner_passed": 2334,
+        "runner_failed": 3202,
+        "disagreements_with_reference": 3202,
+        "disagreement_directions": {
+          "luac=reject / description_accepted=True": 3202
+        },
+        "shortest_disagreeing_body": "\\256",
+        "expected_disagreements_asserted_by_script": 3202
+      }
+    ],
+    "report_route_b": [
+      {
+        "shape": "shipped",
+        "spelling": "LONG_DECIMAL_ESCAPE (value-bound) + SHORT_DECIMAL_ESCAPE that may only be followed by a non-digit unit -- the shipped rule",
+        "cases": 5536,
+        "runner_passed": 5536,
+        "runner_failed": 0,
+        "disagreements_with_reference": 0,
+        "disagreement_directions": {},
+        "shortest_disagreeing_body": null,
+        "expected_disagreements_asserted_by_script": 0
+      },
+      {
+        "shape": "unbounded",
+        "spelling": "DIGIT{1,3}: what shipped before this change",
+        "cases": 5536,
+        "runner_passed": 2334,
+        "runner_failed": 3202,
+        "disagreements_with_reference": 3202,
+        "disagreement_directions": {
+          "luac=reject / description_accepted=True": 3202
+        },
+        "shortest_disagreeing_body": "\\256",
+        "expected_disagreements_asserted_by_script": 3202
+      },
+      {
+        "shape": "long-only",
+        "spelling": "the value-bound escape with no short escape beside it",
+        "cases": 5536,
+        "runner_passed": 4626,
+        "runner_failed": 910,
+        "disagreements_with_reference": 910,
+        "disagreement_directions": {
+          "luac=accept / description_accepted=False": 910
+        },
+        "shortest_disagreeing_body": "\\0",
+        "expected_disagreements_asserted_by_script": 910
+      },
+      {
+        "shape": "long-short-union",
+        "spelling": "the value-bound escape and a bare short escape, body unchanged",
+        "cases": 5536,
+        "runner_passed": 2334,
+        "runner_failed": 3202,
+        "disagreements_with_reference": 3202,
+        "disagreement_directions": {
+          "luac=reject / description_accepted=True": 3202
+        },
+        "shortest_disagreeing_body": "\\256",
+        "expected_disagreements_asserted_by_script": 3202
+      }
+    ],
+    "unbounded_and_long_short_union_disagree_on_the_same_inputs": true,
+    "unbounded_minus_long_only_size": 3202,
+    "disagreement_name_sets_identical_across_routes": true
+  },
+  "edge_probe": {
+    "note": "the \\u{...} and \\x edges the decimal-escape rule does not cover; the two entries under documented_divergences are runner failures *on purpose* -- the expectation is the reference's verdict and the shipped rule has no value bound on \\u{...}. The script asserts that exactly this set disagrees, so a future narrowing of the rule turns the probe red instead of silently changing the divergence.",
+    "cases": 9,
+    "runner_passed": 7,
+    "runner_failed": 2,
+    "unicode_max_accepted_hex": "0x7FFFFFFF",
+    "unicode_first_rejected_hex": "0x80000000",
+    "unicode_max_value_accepted_with_leading_zeros": true,
+    "probes": [
+      {
+        "name": "decimal-three-max",
+        "escape": "\\255",
+        "reference": "accept",
+        "description": "accept",
+        "reference_message": "",
+        "note": "the largest value a decimal escape may spell"
+      },
+      {
+        "name": "decimal-over-value",
+        "escape": "\\256",
+        "reference": "reject",
+        "description": "reject",
+        "reference_message": "luac5.4: decimal-over-value.lua:1: decimal escape too large near '\"\\256\"'",
+        "note": "value bound enforced by the scanner"
+      },
+      {
+        "name": "decimal-surplus-digit",
+        "escape": "\\2555",
+        "reference": "accept",
+        "description": "accept",
+        "reference_message": "",
+        "note": "greedy: \\255 then a content digit"
+      },
+      {
+        "name": "unicode-below-private-use",
+        "escape": "\\u{110000}",
+        "reference": "accept",
+        "description": "accept",
+        "reference_message": "",
+        "note": "not a Unicode scalar value; the reference does not range-check, so neither does the description"
+      },
+      {
+        "name": "unicode-max-value",
+        "escape": "\\u{7FFFFFFF}",
+        "reference": "accept",
+        "description": "accept",
+        "reference_message": "",
+        "note": "the reference's own ceiling"
+      },
+      {
+        "name": "unicode-over-value",
+        "escape": "\\u{80000000}",
+        "reference": "reject",
+        "description": "accept",
+        "reference_message": "luac5.4: unicode-over-value.lua:1: UTF-8 value too large near '\"\\u{80000000'",
+        "note": "documented over-acceptance: the reference says \"UTF-8 value too large\" here, the description has no value bound"
+      },
+      {
+        "name": "unicode-over-value-leading-zeros",
+        "escape": "\\u{0000000000000000000000080000000}",
+        "reference": "reject",
+        "description": "accept",
+        "reference_message": "luac5.4: unicode-over-value-leading-zeros.lua:1: UTF-8 value too large near '\"\\u{0000000000000000000000080000000'",
+        "note": "leading zeros do not help: the bound is on the value, not on the digit count"
+      },
+      {
+        "name": "hex-one-digit",
+        "escape": "\\x4",
+        "reference": "reject",
+        "description": "reject",
+        "reference_message": "luac5.4: hex-one-digit.lua:1: hexadecimal digit expected near '\"\\x4\"'",
+        "note": "\\x needs exactly two hex digits, on both sides"
+      },
+      {
+        "name": "hex-two-then-digit",
+        "escape": "\\x41f",
+        "reference": "accept",
+        "description": "accept",
+        "reference_message": "",
+        "note": "\\x41 then a content digit, as for \\ddd"
+      }
+    ],
+    "documented_divergences": [
+      {
+        "name": "unicode-over-value",
+        "escape": "\\u{80000000}",
+        "reference": "reject",
+        "description": "accept",
+        "reference_message": "luac5.4: unicode-over-value.lua:1: UTF-8 value too large near '\"\\u{80000000'",
+        "note": "documented over-acceptance: the reference says \"UTF-8 value too large\" here, the description has no value bound"
+      },
+      {
+        "name": "unicode-over-value-leading-zeros",
+        "escape": "\\u{0000000000000000000000080000000}",
+        "reference": "reject",
+        "description": "accept",
+        "reference_message": "luac5.4: unicode-over-value-leading-zeros.lua:1: UTF-8 value too large near '\"\\u{0000000000000000000000080000000'",
+        "note": "leading zeros do not help: the bound is on the value, not on the digit count"
+      }
+    ]
+  }
+}

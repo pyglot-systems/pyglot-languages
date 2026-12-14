@@ -11,7 +11,7 @@ consumer and target-language decisions, kept out of the description.
 | Subset status | `subset`: a named part of Lua 5.4 syntax is out of scope (see *Known unsupported*) |
 | Status | `candidate` (see *Status* below for what is missing before `usable`) |
 | Description | `language.pyglot` — one combined concise source: a `lexer` section (native Pyglot lexical notation, **no** raw-regex rule) and a `parser` section (named terminals as emitted lexical rules, no lexical definitions) |
-| Corpus | `corpus.json` — 17 valid + 11 invalid cases; `coverage-gaps.json` — 7 declared-unsupported cases |
+| Corpus | `corpus.json` — 18 valid + 16 invalid cases; `coverage-gaps.json` — 7 declared-unsupported cases |
 | Oracle | PUC-Rio `luac5.4 -p` — compared by `scripts/check_lua_oracle.py`, **constrained** (see *Independent comparison*) |
 
 ## Files
@@ -23,9 +23,9 @@ language.pyglot        the description: a `lexer` section (keywords, names, nume
                        statements, expressions, precedence chain, suffix/call chains)
 corpus.json            conformance runner manifest (valid + invalid Lua)
 coverage-gaps.json     gap runner manifest: valid Lua that this profile rejects, with the current failure pinned
-fixtures/valid/        12 inputs that must be recognised
-fixtures/invalid/      10 inputs that must be rejected, each with an expected failure category and byte span
-fixtures/unsupported/  5 inputs that are valid Lua 5.4 and are NOT recognised here
+fixtures/valid/        18 inputs that must be recognised
+fixtures/invalid/      16 inputs that must be rejected, each with an expected failure category and byte span
+fixtures/unsupported/  7 inputs that are valid Lua 5.4 and are NOT recognised here
 ```
 
 ## Consuming this description
@@ -36,13 +36,25 @@ it, so a checkout, a vendor copy and a development override are used the same wa
 ```sh
 pyglot-lab corpus languages/lua-5.4-expanded/corpus.json
 pyglot-lab corpus languages/lua-5.4-expanded/coverage-gaps.json
-pyglot-lab parse  languages/lua-5.4-expanded/language.pyglot \
-                  --input languages/lua-5.4-expanded/fixtures/valid/call-shapes.lua
+pyglot-lab corpus languages/lua-5.4-expanded/corpus.json --evidence tokens --format json
 python3 scripts/check_lua_oracle.py            # oracle differential, see below
 ```
 
-`pyglot-lab check language.pyglot` must report `ELR(1) parser generation: ready`. A generator conflict is never
-reported as a language fact: this collection does not ship a grammar whose plan does not build.
+`corpus` is the entry point that loads a combined source: a manifest names exactly one description entry, either a split
+grammar+lexer pair or one section-marked combined file, and `--evidence tokens` adds the per-case scanner observations
+(terminal identity, authored rule name, byte span, stop cause) that the claims below rest on. The other verbs of the
+pinned runner (`tools/pyglot-pin.json`) still take the split forms — `check GRAMMAR.pyglot`,
+`scan LEXER_SOURCE --input FILE`, `parse GRAMMAR.pyglot --lexer LEXER_SOURCE --input FILE` — so this file is not one of
+their arguments: `check` reads it as a grammar and `scan` as a lexer source, and the two fail at the *same* byte — the
+`lexer` section header read as a rule name, reported on the first token that follows it as
+`Source(GrammarSourceError { kind: ExpectedEquals, … })` and `LexerSourceError { kind: ExpectedEquals, … }` — because
+neither front end knows the other's section form; `parse` refuses the file outright without a separate `--lexer`. The
+span is not quoted here because it is an absolute byte offset into a file this change keeps editing; what is stable is
+that the two verbs name the same one. That retires the split pair's plan-health verb rather than hiding plan health: the
+corpus run builds one scanner plan and one ELR(1) plan for the whole manifest before executing a case, and a description
+whose plan cannot be built exits 1 with `grammar_conflict: parser generation found N conflict(s)` (measured with a
+deliberately conflicted combined source) or a `combined_source: …` error carrying the byte span. A generator conflict is
+never reported as a language fact: this collection does not ship a grammar whose plan does not build.
 
 ## Covered constructs
 
@@ -72,10 +84,13 @@ Specification support and tested scope are the same list here: every construct b
 - Numerals: decimal with optional fraction and `e` exponent, hexadecimal with optional fraction and `p` exponent,
   leading-dot and trailing-dot forms, **no leading-zero restriction** (`007`, `00.5` are valid Lua numerals, unlike
   JSON), and the `1..2` scan split the reference lexer produces.
-- Short strings with the Lua 5.4 escape set: simple escapes, up to three decimal digits, `\xHH`, `\u{…}`, `\z` plus
-  trailing whitespace, and an escaped literal newline.
+- Short strings with the Lua 5.4 escape set: simple escapes, up to three decimal digits **whose value is at most 255**
+  (`\256` is a lexical failure, `\2555` is `\255` plus a content digit — see *The `\ddd` escape*), `\xHH`, `\u{…}`,
+  `\z` plus trailing whitespace, and an escaped literal newline.
 - Line comments `--` to end of line, and the four whitespace scalars space, tab, CR, LF as trivia.
-- Exact UTF-8 byte spans for every token, and the authored rule identity that produced it (`pyglot-lab scan`).
+- Exact UTF-8 byte spans for every token, and the authored rule identity that produced it
+  (`pyglot-lab corpus … --evidence tokens`; the split-form `scan` verb no longer loads this file — see
+  *Consuming this description*).
 
 ## Known unsupported / deliberately out of scope
 
@@ -144,8 +159,8 @@ finding below is the same notation seen from a rule that still has not been rewr
 | Gap | Was missing | Now |
 |---|---|---|
 | G1 | scalar escapes in native character classes (`\v`, `\f`, `\xNN`, `\u{…}`) | closed by core `78c5f7a1d191` (ancestor of the pinned revision); `STRING`'s `\z` run names all six scalars |
-| G2 | counted repetition `{n}` / `{n,m}` | closed by core `9dba7d00b0a0`; `\ddd` is `DIGIT{1,3}`, `\xHH` is `HEXDIGIT{2}` |
-| G3 | a raw regex is a whole-rule pattern only | no longer binding: `STRING` is one named rule over three named fragments (`STRING_ESCAPE`, `DOUBLE_QUOTED_BODY`, `SINGLE_QUOTED_BODY`), and this description ships **no** raw regex |
+| G2 | counted repetition `{n}` / `{n,m}` | closed by core `9dba7d00b0a0`; `\xHH` is `HEXDIGIT{2}`, and the decimal escape still uses counted repeats (`DIGIT{1,2}`, `DIGIT{2}`) inside the value-bound shape explained in *The `\ddd` escape* |
+| G3 | a raw regex is a whole-rule pattern only | no longer binding: `STRING` is one named rule over seven named fragments (`LONG_DECIMAL_ESCAPE`, `SHORT_DECIMAL_ESCAPE`, `NONDECIMAL_ESCAPE`, `DOUBLE_NONDIGIT_UNIT`, `SINGLE_NONDIGIT_UNIT`, `DOUBLE_QUOTED_BODY`, `SINGLE_QUOTED_BODY`), and this description ships **no** raw regex |
 
 `language.json` therefore declares **no** required capability at all (`required_capabilities: []`): the raw-regex
 declaration was this profile's only one. The validator's check runs in the other direction — a *declared*
@@ -196,9 +211,10 @@ inputs the language rejects while trying to fix two. The target rule is exactly 
 
 ### The `\z` escape: measured agreement, and what the corpus can actually pin
 
-`STRING`'s escape set spells the escape as the fragment rule `STRING_ESCAPE`, whose run is `[" " \t \r \n \v \f]*`. That class
-is exactly the six-scalar set the trivia measurement above established, and it was checked against the reference with a byte-level discriminator: each fixture
-computes the length of the string it builds *and* the bytes that survived, so "the scalar was swallowed by `\z`" and
+`STRING`'s escape set spells the non-decimal escapes as the fragment rule `NONDECIMAL_ESCAPE`, whose `\z` run is
+`[" " \t \r \n \v \f]*`. That class is exactly the six-scalar set the trivia measurement above established, and it was
+checked against the reference with a byte-level discriminator: each fixture computes the length of the string it builds
+*and* the bytes that survived, so "the scalar was swallowed by `\z`" and
 "the scalar was left in the value" are two different observations rather than a guess from acceptance.
 
 | Input after `\z` | Lua 5.4.9 (measured value) | This profile | Pinned as |
@@ -226,24 +242,123 @@ the break may cross a line — and this profile rejects it too, at 184..185 of t
 because it is the assumption a reader is most likely to import from another language, and a fixture that fails says so
 more reliably than a paragraph of prose.
 
+### The `\ddd` escape: the value bound is a lexical fact
+
+The reference reads a decimal escape in two steps and the order is the whole story. `lstring.c`'s `read_escape`
+accumulates **at most three** digits, and only then refuses the escape when the accumulated value exceeds 255
+(`decimal escape too large`). Both halves of that happen inside the scanner, before the parser is given a token — which
+is why this belongs to a recognition profile at all: the description recognises which inputs start a `STRING` token and
+which do not, and never decodes one. So the width and the bound are two separate constraints, and a rule that states one
+and forgets the other is wrong in a direction a reader can predict:
+
+| Input | Lua 5.4.9 (`luac5.4 -p`, values by `lua5.4`) | This description | Pinned as |
+|---|---|---|---|
+| `"\255"` | accepted — one byte, value 255 | accepted | `string-decimal-escape-boundary` |
+| `"\2555"` | accepted — value 255 **then the character `5`** (2 bytes) | accepted, as **one `STRING` token of 7 bytes** | same fixture |
+| `"\255555"` | accepted — 255 then `"555"` (4 bytes) | accepted, one `STRING` token of 9 bytes | same fixture |
+| `"\10"`, `"\110"`, `"\000"`, `"\0000"` | accepted — values 10, 110, 0, and 0 then `'0'` | accepted | same fixture |
+| `"\25a"`, `"\1a999"` | accepted — 25 then `a`; 1 then `a999` | accepted | same fixture |
+| `'\2555'` (single quotes) | accepted — same boundary in the other body | accepted | same fixture |
+| `"\256"`, `"\999"` | **rejected** — `decimal escape too large` | rejected, `lexical_failure` | `decimal-escape-too-large`, `decimal-escape-out-of-range` |
+| `"\256x"` | **rejected** — a following non-digit does not rescue it | rejected, `lexical_failure` | `decimal-escape-digits-no-lookback` |
+| `"\2567"` | **rejected** — the reader does not fall back to `\25` | rejected, `lexical_failure` | `decimal-escape-greedy-before-value` |
+| `'\256'` (single quotes) | **rejected** | rejected, `lexical_failure` | `decimal-escape-too-large-single-quoted` |
+| `"\u{110000}"`, `"\u{11011111}"` | **accepted** — the reference applies no *Unicode-range* check to this escape at compile time | accepted | `--probe-edges`, no fixture |
+| `"\u{7FFFFFFF}"` | **accepted** — the reference's own ceiling for the escape's value | accepted | `--probe-edges`, no fixture |
+| `"\u{80000000}"` | **rejected** — `UTF-8 value too large`; binary-searched ceiling 0x7FFFFFFF, leading zeros irrelevant | **accepted** — no value bound on this escape: the one remaining documented over-acceptance | `--probe-edges`, no fixture |
+
+The accepted side is pinned at two levels on purpose. `corpus.json` asserts recognition, and the token evidence says
+where the escape ends inside the token: `"\2555"` is a single `STRING` observation spanning its 7 bytes, so the surplus
+digit did **not** end the literal, and `"\255555"` spans 9. What a token span cannot say is which bytes the escape
+consumed, so the same fixture asserts its own byte lengths and values (`#s`, `string.byte`) and
+`lua5.4 languages/lua-5.4-expanded/fixtures/valid/string-decimal-escape-boundary.lua` re-checks those against the
+reference interpreter. The rejected side is pinned as a *lexical* failure at the byte the scanner stops on — the opening
+quote, at 16..17 in `local too_big = "\256"` — which is the same failure shape `malformed-string-escape` and
+`unterminated-string` already pin, and it is what rules out a rule that "fixes" the defect by rejecting at parse time.
+
+**The body carries the boundary because the escape cannot.** This notation has no lookahead, and the reference's reading
+depends on the characters *after* the digits. The shipped split is
+
+```
+fragment LONG_DECIMAL_ESCAPE  = "\\" ([01] DIGIT{2} | "2" [0-4] DIGIT | "25" [0-5])   # exactly 000-255
+fragment SHORT_DECIMAL_ESCAPE = "\\" DIGIT{1,2}                                        # always in range
+fragment DOUBLE_NONDIGIT_UNIT = [^0-9 \" \\ \r \n] | LONG_DECIMAL_ESCAPE | NONDECIMAL_ESCAPE
+fragment DOUBLE_QUOTED_BODY   = (DIGIT | SHORT_DECIMAL_ESCAPE* DOUBLE_NONDIGIT_UNIT)* SHORT_DECIMAL_ESCAPE*
+```
+
+A short escape is admissible only in front of a non-digit unit, so a digit run is either consumed whole by the long
+escape or it has no derivation at all, and the closing quote is what a short escape may end a literal in front of.
+**Four spellings, one committed differential.**
+[`scripts/decimal_escape_differential.py`](scripts/decimal_escape_differential.py) generates the inputs in nine families
+whose sizes are arithmetic — `d1` every one-digit escape (10), `d1x` those ten followed by a letter (10), `d2` every
+zero-padded two-digit escape, `\09` included (100), `d2x` those plus a letter (100), `d2tail` each two-digit escape
+followed by `9`, `99`, `999` (100 × 3 = 300), `d3` every value 000-999 (1 000), `d3plus` those thousand with a fourth
+digit appended (1 000), `d4` the four-digit runs with `v % 7 == 0` (1 429) union the band 2500..2600 (87 more) = 1 516,
+and `mix` 1 500 seeded literals over a 26-unit escape alphabet (seed 20261214) — **5 536 cases**, of which 4 996 are
+distinct bodies because `mix` samples with replacement and 21 of its bodies repeat an exhaustive family. Every expected
+verdict comes from `luac5.4 -p` (2 334 accepted, 3 202 refused), so a runner failure *is* a description-versus-reference
+disagreement, and the script asserts the counts in its own table rather than reporting them:
+
+```sh
+python3 languages/lua-5.4-expanded/scripts/decimal_escape_differential.py --lab "$PYGLOT_LAB" --shape all
+```
+
+| spelling of `\ddd` | disagreements with `luac5.4 -p` | direction |
+|---|---|---|
+| `DIGIT{1,3}` (what shipped before this change) | **3 202** | all over-acceptance: every run whose greedy value exceeds 255 |
+| long escape alone (bound, no short escape) | **910** | all over-*rejection*: every one- and two-digit escape, `\0` and `\25` included |
+| long escape + short escape, body unchanged | **3 202** — the *same input set* as the first row, verified name by name | all over-acceptance |
+| the shipped split above, with the non-digit unit | **0** | — |
+
+The three rejected spellings are derived from the shipped text by anchored rewrites of the escape fragments, so a
+future edit to the rule makes a control fail to *derive* instead of quietly measuring something else. Two of those rows
+are the trap a careful reader falls into. Putting the bound into the escape does not fix the split:
+with a short escape beside it the rule rejects and accepts *exactly* the inputs the unbounded rule did — the two
+disagreement sets are name-for-name identical — because `\256` there is simply `\25` plus a content digit. Removing the
+short escape instead repairs `\256` by over-correcting: 910 of the inputs the reference accepts, every escape of one or
+two digits, stop scanning at all. The bound and the greedy-longest reading are two obligations, and only the last row's
+body shape carries both; "add the 255 bound" is not a description of this fix. The shipped shape was also run on both
+runner routes named in `tools/pyglot-pin.json`, and the two routes produce byte-identical output (see *Combined concise
+adoption*).
+
+Both routes' recorded output is committed next to the script:
+[`scripts/decimal-escape-differential-results.json`](scripts/decimal-escape-differential-results.json) carries every
+count in the table above, the family sizes, the disagreement-set equivalence, and the `--probe-edges` table with its
+two deliberate `\u{...}` mismatches, each run keyed by the `language_sha256` it measured. The script never reads that
+file: it is the recorded measurement, not an input, so a maintainer's re-run either reproduces these numbers or is
+measuring a rule that has since moved.
+
 ## Corpus
 
 ```sh
-pyglot-lab corpus languages/lua-5.4-expanded/corpus.json          # 28 cases
+pyglot-lab corpus languages/lua-5.4-expanded/corpus.json          # 34 cases
 pyglot-lab corpus languages/lua-5.4-expanded/coverage-gaps.json   #  7 cases
 ```
 
-- 17 valid fixtures. Each must be accepted by the real scanner and the real parser.
-- 11 invalid fixtures. Each pins the failure **category and the UTF-8 byte span**, so a regression that moves the
+- 18 valid fixtures. Each must be accepted by the real scanner and the real parser.
+- 16 invalid fixtures. Each pins the failure **category and the UTF-8 byte span**, so a regression that moves the
   reported location is visible. Categories used: `lexical_failure`, `unexpected_token`, `early_eof`. No case asserts
   `internal` or `parse_conflict` — an infrastructure error or a grammar-generation conflict is never a legitimate
-  rejection of a source-language input.
+  rejection of a source-language input. Five of them are the decimal-escape value boundary (`decimal-escape-*`), which
+  the reference also refuses from inside its scanner, so their category is `lexical_failure` and their span is the byte
+  the scanner stops on — the opening quote of the literal no STRING token can start.
 - 7 gap fixtures in the second manifest, asserting the current rejection with category and span. `long-comment` is the
   interesting one: its failure is reported at the token `comment` (bytes 82..89), i.e. the mis-lexed prose of the
   swallowed long comment — evidence that this gap produces wrong tokens rather than a clean diagnostic.
 
-- The `\z` fixtures assert their own byte lengths, so `lua5.4 languages/lua-5.4-expanded/fixtures/valid/string-z-*.lua`
-  re-checks the value-level claims against the reference interpreter; the corpus run itself only parses.
+- The `\z` and `\ddd` fixtures assert their own byte lengths and byte values, so
+  `lua5.4 languages/lua-5.4-expanded/fixtures/valid/string-z-*.lua` and
+  `lua5.4 languages/lua-5.4-expanded/fixtures/valid/string-decimal-escape-boundary.lua` re-check the value-level claims
+  against the reference interpreter; the corpus run itself only recognises.
+
+**The fixtures bite, and one of them correctly does not.** Reverting one cardinality — `SHORT_DECIMAL_ESCAPE`'s
+`DIGIT{1,2}` back to the pre-fix `DIGIT{1,3}`, a one-token edit — turns the corpus red on four of the five
+decimal-escape cases (`decimal-escape-too-large`, `decimal-escape-too-large-single-quoted`,
+`decimal-escape-out-of-range`, `decimal-escape-digits-no-lookback`) and leaves `decimal-escape-greedy-before-value`
+green, as it should: `"\2555"` is `\255` followed by a content digit under either spelling. Restoring the file
+byte-for-byte returns 34 passed, 0 failed. What the five fixtures pin is the *value* boundary; the greedy split of a
+short escape against a following digit differs from the reference on 3 202 inputs, and that is what the committed
+differential, not a handful of fixtures, holds in place.
 
 A gap that gets closed turns `coverage-gaps.json` red. That is deliberate: the fixture then belongs in `corpus.json`
 and the declaration has to be updated in the same change.
@@ -293,8 +408,8 @@ Concise constructs the description uses:
 | Construct | Where | Replaces |
 |---|---|---|
 | Named literal rules, implicit emit | the 22 keyword rules (`LOCAL = "local"` … `NOT = "not"`) and the 33 operator rules | the redundant `-> LOCAL` arrow on 55 lexical rules |
-| `fragment` + negated class + escapes | `STRING_ESCAPE`, `DOUBLE_QUOTED_BODY`, `SINGLE_QUOTED_BODY`; `STRING` is the double-quoted form, alternated with the single-quoted one | the whole-rule raw regex that `STRING` was |
-| Counted repetition on a fragment reference | `DIGIT{1,3}` for `\ddd`, `HEXDIGIT{2}` for `\xHH` | the raw regex's `[0-9]{1,3}` and `[0-9a-fA-F]{2}` |
+| `fragment` + negated class + escapes | `LONG_DECIMAL_ESCAPE`, `SHORT_DECIMAL_ESCAPE`, `NONDECIMAL_ESCAPE`, `DOUBLE_NONDIGIT_UNIT`, `SINGLE_NONDIGIT_UNIT`, `DOUBLE_QUOTED_BODY`, `SINGLE_QUOTED_BODY`; `STRING` is the double-quoted form, alternated with the single-quoted one | the whole-rule raw regex that `STRING` was |
+| Counted repetition on a fragment reference | `DIGIT{1,2}` for the short `\ddd`, `DIGIT{2}` inside the bounded three-digit form, `HEXDIGIT{2}` for `\xHH` | the raw regex's `[0-9]{1,3}` and `[0-9a-fA-F]{2}` |
 | Named scalar escapes inside a class | `STRING`'s `\z` run `[" " \t \r \n \v \f]*`; the body classes' `\"`, `\\`, `\r`, `\n` | the raw regex's escape and control spellings |
 | Native classes, postfixes, skips | `NAME`, `NUMBER`, `LINE_COMMENT`, `WHITESPACE` | unchanged: the pair already wrote these natively |
 | Pairwise dominance | the 22 `KEYWORD > NAME` edges | unchanged, restated verbatim |
@@ -310,10 +425,15 @@ every terminal identity → itself    every authored rule name → itself
 ```
 
 applied to both the `terminal` and the `rule` field of every token observation. Because that mapping is the identity,
-the evidence below is not merely equal *under a mapping* but **byte-equal** to the retired pair's, and anything a
-consumer selects by name (`STRING`, `SHL`, `GOTO`) keeps working untouched. The two skip rules keep skipping, and the
-three rules the combined file adds are `fragment`s: they produce no terminal identity and no rule observation, so the
-vocabulary is unchanged rather than renamed. The honest bound on the evidence: the shipped manifests exercise 57 of the
+the evidence measured at the migration is not merely equal *under a mapping* but **byte-equal** to the retired pair's,
+and anything a consumer selects by name (`STRING`, `SHL`, `GOTO`) keeps working untouched. **The scope of that parity is
+the migration itself**: one later change narrows the language deliberately, the decimal escape's value bound, and the
+pair — like the raw regex before it — accepted the over-range inputs that
+`fixtures/invalid/decimal-escape-*` now pins as failures. That divergence is stated in *The `\ddd` escape* rather than
+hidden inside a parity count. The two skip rules
+keep skipping, and every rule the combined file adds is a `fragment` — seven of them around the short-string body — so
+they produce no terminal identity and no rule observation, and the vocabulary is unchanged rather than renamed. The
+honest bound on the evidence: the shipped manifests exercise 57 of the
 58 identities — `NIL` appears in no fixture — so its identity is preserved by rule text and by the byte-equal
 comparison of everything else, not by an observation.
 
@@ -331,8 +451,9 @@ dependency rev rewritten to the core revision the collection pins, so the parity
 two the runner resolves:
 
 ```sh
-# 1. both manifests through the combined entry: 28/28 and 7/7, rc 0, and the
-#    text output is byte-identical to the split pair's
+# 1. both manifests through the combined entry: every case passes with rc 0 (34 and 7 as
+#    the manifests stand now), and at the migration revision the text output was
+#    byte-identical to the split pair's
 pyglot-lab corpus languages/lua-5.4-expanded/corpus.json
 pyglot-lab corpus languages/lua-5.4-expanded/coverage-gaps.json
 
@@ -341,8 +462,9 @@ pyglot-lab corpus languages/lua-5.4-expanded/coverage-gaps.json
 #    zpzyxomx, commit 3d1abd7fdf5b), e.g.
 #      jj file show -r zpzyxomx languages/lua-5.4-expanded/grammar.pyglot > baseline/grammar.pyglot
 #    then capture token evidence for the baseline and for the combined file and
-#    compare them. The declared mapping is the identity, so the expected result is
-#    byte-equality, not merely field-equality: 1282 corpus token observations
+#    compare them. The declared mapping is the identity, so the expected result at the
+#    migration revision was byte-equality, not merely field-equality — the counts below are
+#    that revision's, over the corpus as it stood then: 1282 corpus token observations
 #    (2564 terminal + rule fields, 39 of them STRING) with 28 stop records
 #    (24 end_of_input, 4 lexical_failure), and 134 gap-manifest observations
 #    (268 fields, 6 STRING) with 7 stop records (4 end_of_input, 3 lexical_failure).
@@ -357,10 +479,23 @@ pyglot-lab corpus languages/lua-5.4-expanded/corpus.json --evidence tokens --for
 #    observations, 714 mapped fields, 44 STRING, 81 stop records (65 end_of_input,
 #    16 lexical_failure); all 81 cases are field-equal; and all 81 luac5.4 -p verdicts
 #    agree as declared (69 in-scope agreements, 11 declared-gap assertions, 1 declared
-#    value-boundary assertion).
+#    value-boundary assertion). That last declared assertion is superseded: the shipped rule
+#    now refuses that input too, so the case is an agreement, and fixtures/invalid/
+#    decimal-escape-* is its shipped successor. (That migration battery's harness was not
+#    carried into the repository; the durable, committed evidence for the escape boundary is
+#    the next step.)
 python3 BATTERY.py
 
-# 4. the independent oracle differential is unchanged: 35 comparisons, 34 agreeing,
+# 3b. the committed reference differential for the escape boundary: 5536 generated cases
+#     (4996 distinct escape bodies) whose expected verdicts all come from luac5.4 -p,
+#     asserting 0 disagreements for the shipped rule and the recorded 3202 / 910 / 3202 for
+#     the three rejected spellings, plus the name-for-name equality of the two 3202 sets.
+#     Needs luac5.4 on PATH (or $LUAC); --families prints the family sizes alone.
+python3 languages/lua-5.4-expanded/scripts/decimal_escape_differential.py --lab "$PYGLOT_LAB" --shape all
+python3 languages/lua-5.4-expanded/scripts/decimal_escape_differential.py --lab "$PYGLOT_LAB" --probe-edges
+
+# 4. the independent oracle differential: 41 comparisons (the 34 corpus fixtures and the
+#    7 gap fixtures, each through the runner and through luac5.4 -p), 40 agreeing,
 #    1 asserted documented divergence, every declared gap still valid Lua 5.4
 PYGLOT_LAB="$PYGLOT_LAB" python3 scripts/check_lua_oracle.py
 
@@ -371,13 +506,24 @@ cargo test --manifest-path consumers/lua-long-bracket/Cargo.toml
 python3 scripts/validate_collection.py
 ```
 
-**One measured over-acceptance, recorded and not fixed.** While testing the battery, `luac5.4 -p` rejected
-`local a = "\256"` with `decimal escape too large`, while both spellings of this description accept the token: the
-reference lexer bounds a decimal escape's *value*, which is arithmetic inside its scanner, and this profile's declared
-scope models no value normalization at all. The case is recorded as a measured over-acceptance in `language.json`'s
-`documented_divergences` and no fixture asserts either verdict, so it does not soften into conformance. The same
-battery measured the neighbouring boundary the other way: the reference does **not** range-check `\u{...}` at compile
-time (`\u{110000}` and `\u{11011111}` are accepted), so accepting any hex-digit run there agrees with it.
+**One measured over-acceptance, recorded and then fixed.** The migration battery found that `luac5.4 -p` rejects
+`local a = "\256"` with `decimal escape too large` while every spelling of this description before that fix accepted the
+token. It was recorded as a measured over-acceptance, on the reasoning that bounding a value is arithmetic and this
+profile models no string-decoding policy. That reasoning was wrong in one specific place: the reference performs the
+check **inside its lexer**, so the bound decides whether a `STRING` token exists at all — a recognition fact, which is
+this profile's own scope, not a decoding fact. The fix and its differential are in *The `\ddd` escape*; the neighbouring
+boundary the same battery measured the other way still stands, and is why only the decimal escape is bounded: the
+reference does **not** apply a Unicode-*range* check to `\u{...}` at compile time (`\u{110000}` and `\u{11011111}`,
+neither a Unicode scalar value, are accepted), so accepting any hex-digit run *in that region* agrees with it. The same
+probe found the narrower fact the first wording hid: the reference *does* bound the escape's **value**, refusing above
+0x7FFFFFFF inside the same scanner with `UTF-8 value too large` (binary-searched: 0x7FFFFFFF accepted, 0x80000000
+refused; `\u{0000000000000000000000007FFFFFFF}` accepted and `\u{0000000000000000000000080000000}` refused, so leading
+zeros change nothing and it is a value bound, not a length bound). This rule therefore over-accepts `\u{80000000}` and
+above — recorded as a documented divergence, asserted by
+[`scripts/decimal_escape_differential.py`](scripts/decimal_escape_differential.py) `--probe-edges`, and deliberately
+not repaired by the rule: an unbounded run length and a numeric ceiling are not expressible together in character
+classes, and a `HEXDIGIT{1,8}` cap would reject the 30-leading-zeros form the reference accepts. Both halves of that
+claim are measurements, not inferences.
 
 ## Provenance and license
 
@@ -411,7 +557,12 @@ time (`\u{110000}` and `\u{11011111}` are accepted), so accepting any hex-digit 
 Before `usable`: an external consumer pointed at this directory (the examples-side repoint of
 `grammars/lua54-expanded.*` is gated on a published snapshot of this collection, and publication is maintainer-owned).
 Before `maintained`: the acquisition gap above closed by a real consumer rather than a bounded regex; a *shipped*
-`corpus.json` witness for the `\ddd` and `\xHH` cardinality edges — the migration battery exercised both sides of
-`{1,3}` and `{2}`, but no fixture in the collection pins them, which is why `lexer-source.counted-repetition` is
-recorded as implemented-and-used rather than fixture-pinned in both directions; and coverage of the remaining
-statement-prefix shapes settled by a decision the generator can prove.
+`corpus.json` witness that *discriminates* the `\xHH` cardinality edge — the escape itself is not absent, it appears in
+`fixtures/valid/control-flow-and-operators.lua` as `\x41`, but nothing separates `\xHH` from `\xH` or `\xHHH` there:
+the lower edge has no negative witness (`\x4` is a reference rejection the rule also refuses, unasserted), and the upper
+edge cannot be a rejection at all (`\x41f` is `\x41` followed by content, accepted on both sides), so a faithful witness
+is a `\x4` failure case plus a token-or-value assertion that the third hex digit fell outside the escape. That is why
+`lexer-source.counted-repetition` is recorded as implemented-and-used with the `\ddd` side pinned in both directions by
+`string-decimal-escape-boundary` and `decimal-escape-*` while the `\xHH` side is pinned only by
+`decimal_escape_differential.py --probe-edges`; and coverage of the remaining statement-prefix shapes settled by a
+decision the generator can prove.

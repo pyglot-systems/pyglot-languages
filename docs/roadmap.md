@@ -84,7 +84,8 @@ Migration is verified, not assumed:
   gap-manifest observations (268 fields, 7 stop records); the declared mapping is identity on every terminal and on
   every authored rule name, so nothing was remapped. An 81-input escape/cardinality/trivia boundary battery is
   field-equal too (357 observations, 714 mapped fields, 81 stop records) and agrees with `luac5.4 -p` on all 81
-  verdicts in the declared direction; the `luac5.4` differential is unchanged (35 comparisons, 1 asserted divergence).
+  verdicts in the declared direction; the `luac5.4` differential now stands at 41 comparisons with 1 asserted
+  divergence (the six decimal-escape fixtures added by the escape-boundary fix took it from 35).
   Its one raw-regex rule is gone the same way JSON's was — `\v`/`\f` class members and `{1,3}`/`{2}` counted repeats,
   both native at the pinned core revision — so the Lua profile declares no required capability any more; the
   long-bracket and interpreter-line *acquisition* gaps and the two trivia scalars are untouched by a spelling

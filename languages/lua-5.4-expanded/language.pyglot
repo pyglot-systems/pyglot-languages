@@ -36,17 +36,20 @@
 # the token evidence are not merely equal under that mapping but
 # byte-identical to the retired pair's at the pinned core (see README.md,
 # "Combined concise adoption"). The only authored
-# additions are three `fragment` definitions for the short-string escape body; a
-# fragment emits no terminal identity and no rule observation, so they add no
-# vocabulary.
+# additions are the seven `fragment` definitions for the short-string escape body (split
+# from the three the migration introduced, to carry the decimal escape's value boundary);
+# a fragment emits no terminal identity and no rule observation, so they add no vocabulary.
 #
 # The pair's one raw-regex rule is gone: STRING is a native expression here. Its
 # two notation blockers -- a counted repetition for `\ddd` and `\xHH`, and scalars
 # for the `\z` whitespace run -- are native at the core revision named in
 # tools/pyglot-pin.json, so the rule no longer has an inexpressible atom to drag
-# the whole rule into `/…/`. That is a spelling change only: the migrated rule
-# accepts the same inputs with the same spans (verified rule-for-rule on a boundary
-# battery, README.md), and the description still accepts no long-bracket string --
+# the whole rule into `/…/`. That was a spelling change only: the migrated rule
+# accepted the same inputs with the same spans (verified rule-for-rule on a boundary
+# battery, README.md). The rule has since narrowed once, deliberately: the decimal
+# escape's 255 value bound is enforced now (see the strings section below), which is a
+# language change and not a re-spelling, and README.md records the differential that
+# measured it. The description still accepts no long-bracket string --
 # a finite regex cannot pair the delimiters, and this migration does not widen the
 # language in the direction of an inexpressible construct.
 
@@ -126,12 +129,32 @@ NUMBER = ("0" [xX] HEXDIGIT+ ("." HEXDIGIT*)? HEX_EXPONENT?
 # alternative is spelled for what it denotes:
 #   * the ten simple escapes `\a \b \f \n \r \t \v \" \' \\` (a class of scalars,
 #     so the class carries the escaped characters, not their values);
-#   * `\ddd`, up to three decimal digits -- `DIGIT{1,3}`, a counted repeat, and the
-#     first blocker this rule no longer has: a fourth digit is simply not part of
-#     the token, which is what the reference lexer does as well;
+#   * `\ddd`, up to three decimal digits whose *value* is at most 255. The bound is
+#     not decoration: the reference accumulates the digits and then refuses the escape
+#     inside its own scanner (`lstring.c` `read_escape` -> `decimal escape too large`),
+#     so `"\256"` is a lexical failure and not a later semantic complaint. Two
+#     fragments state the bound without a value test -- `LONG_DECIMAL_ESCAPE`'s
+#     hundreds/tens/units classes spell exactly 000-255, and `SHORT_DECIMAL_ESCAPE`
+#     covers one or two digits, which cannot exceed 99 -- and the cardinality stays
+#     written as a counted repeat (`DIGIT{2}`, `DIGIT{1,2}`) wherever the bound leaves
+#     the digit free: count and bound are two claims and the rule says both;
 #   * `\xHH`, exactly two hex digits (a third hex digit is not part of the escape);
 #   * `\u{...}`, one or more hex digits inside literal braces -- the braces are
-#     quoted atoms, because a bare `{` in this notation can only open a count;
+#     quoted atoms, because a bare `{` in this notation can only open a count. This
+#     one is deliberately *not* bounded the way the decimal escape is, and the claim is
+#     deliberately narrow: what the reference omits at compile time is the *Unicode
+#     range* check (measured with `luac5.4 -p`: `\u{110000}` and `\u{11011111}`, neither
+#     a Unicode scalar value, are accepted), and an unbounded run is faithful in that
+#     region. It is not unbounded in the reference: above 0x7FFFFFFF the same scanner
+#     refuses the escape with `UTF-8 value too large`, leading zeros making no difference
+#     (0x7FFFFFFF accepted, 0x80000000 refused, and 30 leading zeros in front of either
+#     preserve the verdict), so `HEXDIGIT+` over-accepts `\u{80000000}` and above. That
+#     is a documented over-acceptance, not an agreement (language.json
+#     documented_divergences), asserted by scripts/decimal_escape_differential.py
+#     --probe-edges. It is left to the divergence rather than patched by a length cap:
+#     `HEXDIGIT{1,8}` would reject the long-leading-zeros form the reference accepts, so
+#     an unbounded run plus a value ceiling is not expressible in classes, which is the
+#     same reason the decimal escape needed a body discipline and not only a bound.
 #   * `\z` plus a run of Lua whitespace. The run's members are exactly the six
 #     scalars the reference lexer's whitespace predicate accepts, and naming U+000B
 #     and U+000C inside a class is the second blocker this rule no longer has. This
@@ -142,17 +165,45 @@ NUMBER = ("0" [xX] HEXDIGIT+ ("." HEXDIGIT*)? HEX_EXPONENT?
 #     behaviour; widening it is a language change, not a re-spelling, and is
 #     recorded as such in README.md and language.json);
 #   * a literal line break -- CRLF, LF alone, or CR alone -- as an escaped newline.
-fragment STRING_ESCAPE = "\\" ([a b f n r t v \" ' \\] | DIGIT{1,3} | "x" HEXDIGIT{2} | "u" "{" HEXDIGIT+ "}" | "z" [" " \t \r \n \v \f]* | "\r"? "\n" | "\r")
-# One body per quote style, sharing the escape fragment above: each body excludes
+fragment LONG_DECIMAL_ESCAPE = "\\" ([01] DIGIT{2} | "2" [0-4] DIGIT | "25" [0-5])
+fragment SHORT_DECIMAL_ESCAPE = "\\" DIGIT{1,2}
+fragment NONDECIMAL_ESCAPE = "\\" ([a b f n r t v \" ' \\] | "x" HEXDIGIT{2} | "u" "{" HEXDIGIT+ "}" | "z" [" " \t \r \n \v \f]* | "\r"? "\n" | "\r")
+# One body per quote style, sharing the escape fragments above: each body excludes
 # its *own* closing quote and admits the other one, which is what `"it's"` and
 # `'say "hi"'` mean in Lua. The retired raw pattern spelled the body out twice for
 # the same reason a fragment could not be used at all; a single shared body
 # excluding both quotes would have narrowed the language (rejecting `"it's"`), so
-# the two bodies are separate and the escape body is what is shared. A raw newline
-# outside an escape is excluded in both, which is the lexer-level fact the corpus
-# pins with string-raw-newline.
-fragment DOUBLE_QUOTED_BODY = ([^\" \\ \r \n] | STRING_ESCAPE)*
-fragment SINGLE_QUOTED_BODY = ([^' \\ \r \n] | STRING_ESCAPE)*
+# the two bodies are separate and the escape fragments are what is shared. A raw
+# newline outside an escape is excluded in both, which is the lexer-level fact the
+# corpus pins with string-raw-newline.
+#
+# The value bound is what fixes the body's shape. The reference reads the digits
+# greedily and checks the value only afterwards, so what a digit run *is* depends on
+# the digits after it: `\2555` is the long escape `\255` plus a plain digit, while
+# `\256` is no escape at all. No fragment can see that, and this notation has no
+# lookahead, so the body states it: a body unit is a run of short escapes followed by
+# one `*_NONDIGIT_UNIT`, whose plain-content class excludes digits because a digit is
+# its own unit. A short escape therefore has nowhere to go when a digit follows it --
+# `\256` has no derivation, since `\256` is not a long escape and both `\2` and `\25`
+# are followed by a digit -- so no STRING token starts, and the scanner reports the
+# opening quote as the position where no rule applies (the same shape
+# malformed-string-escape and unterminated-string pin). `\2555` is read the other way:
+# the long escape is a non-digit unit, and the leftover `5` is the digit unit after it.
+# Chains of short escapes (`\1\23`) still work, because they chain inside one unit, and
+# the trailing `SHORT_DECIMAL_ESCAPE*` covers a short escape that *ends* the literal,
+# where no non-digit unit follows it. Three rejected spellings are measured on a
+# 5536-input reference differential (README.md), not argued: `DIGIT{1,3}` disagreed
+# with the reference on 3202 inputs, all of them over-acceptances; `LONG_DECIMAL_ESCAPE`
+# with no short escape disagreed on 910, every one of them a one- or two-digit escape
+# it wrongly refused; and `LONG_DECIMAL_ESCAPE` in an ordinary union with
+# `SHORT_DECIMAL_ESCAPE` disagreed on the *same* 3202 inputs as the first, because
+# there `\256` is just `\25` plus a content digit. A bound inside the escape is
+# therefore not the fix -- the body's unit discipline is what makes the bound bite.
+# fixtures/invalid/decimal-escape-* pins the failures that discriminate the shapes.
+fragment DOUBLE_NONDIGIT_UNIT = [^0-9 \" \\ \r \n] | LONG_DECIMAL_ESCAPE | NONDECIMAL_ESCAPE
+fragment SINGLE_NONDIGIT_UNIT = [^0-9 ' \\ \r \n] | LONG_DECIMAL_ESCAPE | NONDECIMAL_ESCAPE
+fragment DOUBLE_QUOTED_BODY = (DIGIT | SHORT_DECIMAL_ESCAPE* DOUBLE_NONDIGIT_UNIT)* SHORT_DECIMAL_ESCAPE*
+fragment SINGLE_QUOTED_BODY = (DIGIT | SHORT_DECIMAL_ESCAPE* SINGLE_NONDIGIT_UNIT)* SHORT_DECIMAL_ESCAPE*
 STRING = "\"" DOUBLE_QUOTED_BODY "\"" | "'" SINGLE_QUOTED_BODY "'"
 
 # --- operators and punctuation ------------------------------------------------
