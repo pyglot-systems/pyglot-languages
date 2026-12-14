@@ -116,6 +116,11 @@ collection now pins:
 | `[\u0085]`, `["\u0085"]`, `"\u00e9"` | `UnsupportedEscape('u')` — no code-point escape at all | superseded: the trivia rules carry `\u{85}`, `\u{2028}`, `\u{2029}` natively |
 | `[\p{Zs}]` | `UnsupportedEscape('p')` — no property class | superseded: `WHITESPACE` uses a `\p{Zs}` class and `IDENTIFIER` uses `L`, `Nl`, `Nd`, `Pc`, `Mn`, `Mc`, `Cf` natively |
 
+The *now* column was measured on the core revision pinned when these nine rules were rewritten; a later pin move does
+not re-probe the reader, and what it does re-establish is the load-bearing half — the combined source's nine native
+rules still compile against the core `tools/pyglot-pin.json` names, which the corpus run of both manifests exercises
+end to end. Rows marked *not re-probed* stay unprobed rather than inherited.
+
 All nine rules are native expressions in the combined file's `lexer` section now, with seven named fragments
 carrying the shared digit, identifier and escape classes; `language.json` declares no lexical capability. The claim
 holding all of this together is measured, not asserted: the token evidence of both manifests is **byte-identical** to
@@ -319,15 +324,21 @@ digit separators including the adversarial trailing `_`, every escape cardinalit
 identifiers with combining marks (`x` + U+0300 continues via `Mn`, U+200D continues via `Cf`, U+00A0 and U+3000
 separate via `Zs`) — a deterministic differential battery of 1117 seeded inputs (seed 20261213; generator and driver
 committed as [`oracle/lexical-differential-probe.py`](oracle/lexical-differential-probe.py)), each input scanned with
-both spellings of the lexer at both core revisions named in [`tools/pyglot-pin.json`](../../tools/pyglot-pin.json):
+both spellings of the lexer at the two core revisions `tools/pyglot-pin.json` named at the time of that recorded run:
 4468 scans, token records and stop records identical on every one, zero timeouts. Those inputs are migration
 evidence, not shipped corpus cases, so they stay a recorded measurement rather than a maintained conformance claim.
 
-**Verification (reproducible).** With a `pyglot-lab` built from the combined-support runner revision named in
-[`tools/pyglot-pin.json`](../../tools/pyglot-pin.json) — pyglot-examples draft `02b595a6387082edb717b07cde8f54ac0c08693b`,
-whose `Cargo.lock` links core `2366c222db7a473b63dc796d892bbe7ac672fad3` — and again from that same tree with the
-dependency rev rewritten to the core revision the collection pins (`dcb2492c5010ce1499e8e94865930525215a052d`), so the
-parity claim does not depend on which of the two the runner resolves:
+**Verification (reproducible).** Recorded with a `pyglot-lab` built from the combined-support runner revision the
+collection pinned at the time of the adoption — pyglot-examples draft `02b595a6387082edb717b07cde8f54ac0c08693b`,
+whose `Cargo.lock` links core `2366c222db7a473b63dc796d892bbe7ac672fad3` — and rerun from that same tree with the
+dependency rev rewritten to the core revision pinned then (`dcb2492c5010ce1499e8e94865930525215a052d`), so the
+parity claim did not depend on which of the two that runner resolved. The manifests and the Roslyn differential were
+re-executed on 2026-12-14 against the pairing [`tools/pyglot-pin.json`](../../tools/pyglot-pin.json) names now, a runner
+whose `Cargo.lock` resolves exactly the core revision the pin records, and reproduced it unchanged: 31/31 and 20/20 with
+rc 0, 1503 corpus token observations with 31 stop records and 505 gap observations with 20 stop records (the figures the
+migration record quotes, identical because the description did not move), and 51 fixtures against Roslyn with 0 failures.
+The split-baseline parity battery below is not re-runnable from this tree — it needs the retired split pair recovered
+from an ancestor revision — so its byte-identity statement stays dated evidence about the revisions it names:
 
 ```sh
 # 1. both manifests through the combined entry: 31/31 and 20/20, rc 0, and the

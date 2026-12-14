@@ -30,8 +30,10 @@ revision still carrying it):
 
 where BUILD_A resolves core 2366c222db7a473b63dc796d892bbe7ac672fad3 through
 Cargo.lock and BUILD_B is the same runner rebuilt with the dependency rev
-rewritten to dcb2492c5010ce1499e8e94865930525215a052d (both revisions named in
-tools/pyglot-pin.json). One scan is one fresh process (a plan build per scan),
+rewritten to dcb2492c5010ce1499e8e94865930525215a052d — the two core revisions the
+collection pinned at the time of the recorded run, not what tools/pyglot-pin.json
+names today (any two runner builds, or one build passed twice as a degenerate control,
+are what the flags actually ask for). One scan is one fresh process (a plan build per scan),
 so the full 4 × 1117-scan run takes on the order of ninety minutes in a debug
 build. Inputs are migration evidence for the spelling change, not shipped
 corpus cases: they stay a recorded measurement, not a maintained conformance
@@ -150,8 +152,10 @@ def scan(runner, lexer, src, timeout=60):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--runner-a", required=True, help="pyglot-lab resolving core 2366c222…")
-    ap.add_argument("--runner-b", required=True, help="pyglot-lab resolving core dcb2492c…")
+    ap.add_argument("--runner-a", required=True,
+                    help="first pyglot-lab build (recorded run: the one resolving core 2366c222…)")
+    ap.add_argument("--runner-b", required=True,
+                    help="second pyglot-lab build (recorded run: core dcb2492c…, the rev pinned then)")
     ap.add_argument("--old-lexer", required=True, help="retired raw lexer.lex (split form)")
     ap.add_argument("--new-lexer", required=True, help="native lexer section (split form)")
     ap.add_argument("--workdir", default="probe-run", help="where inputs and outputs go")

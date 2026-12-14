@@ -5,9 +5,10 @@
   "language_sha256": "3133ade09d089715363e6c652866089c5be7054d12d89909db98591c4fb40094",
   "reference_compiler": "Lua 5.4.9  Copyright (C) 1994-2026 Lua.org, PUC-Rio",
   "runner_routes": {
-    "route_a": "pyglot-examples draft 02b595a6387082edb717b07cde8f54ac0c08693b, linking core 2366c222db7a473b63dc796d892bbe7ac672fad3",
-    "route_b": "the same examples tree with the core dependency rewritten to the pinned core dcb2492c5010ce1499e8e94865930525215a052d named in tools/pyglot-pin.json",
-    "reports_identical": true
+    "route_a": "recorded run: pyglot-examples draft 02b595a6387082edb717b07cde8f54ac0c08693b, linking core 2366c222db7a473b63dc796d892bbe7ac672fad3",
+    "route_b": "recorded run: the same examples tree with the core dependency rewritten to dcb2492c5010ce1499e8e94865930525215a052d, the core revision tools/pyglot-pin.json named at that date",
+    "reports_identical": true,
+    "reproduced_at_the_current_pin": "2026-12-14, with a pyglot-lab built `cargo build --locked --offline` from the runner revision tools/pyglot-pin.json names now, whose Cargo.lock resolves exactly the core revision the pin records. `--shape all` and `--probe-edges` reproduce this record value for value: same language_sha256, 5536 inputs over 4996 distinct bodies, luac 2334 accepted / 3202 rejected, the procedural model agreeing on all 5536, all four shape reports identical to report_route_a and report_route_b field for field (0, 3202, 910, 3202 disagreements; shortest bodies unchanged), the edge probe at 9 cases with 7 accepted and 2 deliberate runner failures, and the same \\u{...} boundary values. The only difference is cosmetic: the reference's diagnostic text quotes the staged input path, which is a fresh temporary directory per run, where this record shows the bare file name."
   },
   "reproduction": [
     "python3 languages/lua-5.4-expanded/scripts/decimal_escape_differential.py --lab \"$PYGLOT_LAB\" --families",

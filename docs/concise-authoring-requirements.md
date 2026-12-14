@@ -133,6 +133,20 @@ closed anywhere is a property member inside a *negated* class (`[^ \p{…}]`), s
 `languages/pyglot-query/README.md`; no migration needed it — every migrated trivia rule spells as a positive class
 union instead of a complement.
 
+**Re-read at the pin move (2026-12-14).** The core revision `tools/pyglot-pin.json` names moved
+forward, so this section's dependency on the pinned core was checked rather than carried over. The
+authoring surface enumerated above is unchanged in fact: `core/src/source_expr.rs`,
+`core/src/grammar_source/parser.rs` and `core/src/lexer_source/` are byte-identical between the
+revision this snapshot was written against and the revision pinned now — the name-only diff over
+those three paths is empty. The three notation revisions that closed G1, G2 and the comment-shape
+witnesses (`78c5f7a1d191`, `9dba7d00b0a0`, `52b3ff89bd2c`) are ancestors of the pinned core, verified
+with `git merge-base --is-ancestor`. What the descriptions actually depend on was measured on that
+build too: all four descriptions compile from their combined sources with no raw-regex rule and no
+declared `lexer-source.raw-regex`, and every corpus and declared-gap manifest passes on it, so the
+census stays zero at the new pin. What did *not* get re-probed is the reader's refusal behaviour
+recorded in the frozen table above — those rows are statements about the revision they were measured
+on, and nothing in this collection still exercises that path to re-measure it.
+
 **M3 — A concise rewrite is spelling-only and must reproduce the census 1:1.** Per the roadmap acceptance rule, a
 concise form may change terminal spelling but must preserve terminal identities, component boundaries, dominance
 outcomes and the token/span/role observations the corpus and structural fixtures pin (the roadmap's "compatible"

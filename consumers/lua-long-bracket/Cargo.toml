@@ -9,4 +9,4 @@ publish = false
 [dependencies]
 # The pin of record is tools/pyglot-pin.json; scripts/validate_collection.py asserts this
 # rev equals core.revision there. No generated Cargo.lock is tracked in this repository.
-pyglot = { git = "https://github.com/pyglot-systems/pyglot", package = "pyglot", rev = "db891b08aa9e1fa27413a3fd6bd830ac7e871b06" }
+pyglot = { git = "https://github.com/pyglot-systems/pyglot", package = "pyglot", rev = "97b306d8d48b9a3515c45f96581f624e88f447b0" }

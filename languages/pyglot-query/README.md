@@ -284,12 +284,15 @@ its provenance recorded in its module docstring. Review basis:
 `613d6707c18c` and `c4c600bc848f`; both are pre-rewrite draft revisions — the same changes publish as `9f0f6efbd585` and `4c7f4bd326e9`). The full differential was additionally re-run
 against a scratch runner built on `c4c600bc848f` with identical results (0
 disagreements). One toolchain fact surfaced by that re-run and is recorded here rather
-than papered over: the pinned runner revision does not compile unmodified against core
-drafts at or after `13bf412`, which renamed `ParserConflict::participant_count`; the
+than papered over: at that time the published runner revision did not compile unmodified
+against core drafts at or after `13bf412`, which renamed `ParserConflict::participant_count`; the
 scratch build needed a one-field shim in the runner's conflict-diagnostic report (a code
-path this description's conflict-free grammar never reaches). The drift is pre-existing
-and reported separately; the revision-compatibility facts it surfaced are carried in
-`tools/pyglot-pin.json`.
+path this description's conflict-free grammar never reaches). That drift is closed on the
+published line and was measured closed, not assumed: the runner revision
+`tools/pyglot-pin.json` names now builds unmodified, `cargo build --locked`, against the core
+revision that runner resolves, and that core is a descendant of `13bf412` — the published
+runner reports the same fact through the post-rename surface
+(`conflict.participants.len()`), so no shim is needed on either half of the pinned build.
 
 License: MIT OR Apache-2.0 (repository licenses apply).
 
@@ -305,10 +308,15 @@ Verified on core `dcb2492c5010ce1499e8e94865930525215a052d` through a
 `LPAREN → "("`, `RPAREN → ")"` mapping — 152 token observations and 31 stop
 records, 85 paren-terminal tokens remapped; the four-way differential unchanged
 (0 disagreements, fixture table plus the 300-input seeded sample). The core
-revision is published on the core development branch — the collection pin's
-core field now names it — while the combined-support runner revision is not yet
-published, which is why the pin's runner field still names the pre-combined
-runner (`tools/pyglot-pin.json`, `core.transitional_note`).
+revision that verification ran on was already published on the core development
+branch, which the pin's core field named at that date, while the combined-support
+runner was not published and could not be pinned; both halves now name published
+revisions, and the runner the pin names resolves the core the pin names, so this
+description's corpus and resource-policy steps run on that published pairing
+(`tools/pyglot-pin.json`). Re-measured against the pinned pairing on 2026-12-14,
+every figure in the paragraph above reproduced: corpus 31/31 and resource-policy 4/4 with rc 0,
+152 token observations with 31 stop records, and the four-way differential still at 0
+disagreements.
 
 ## Status
 
@@ -317,11 +325,10 @@ four-way independent comparison, but not yet consumed outside this repository.
 Planned consumption: the pyglot-examples query-file source adapter and recipe runner
 loading this description through the collection checkout override; CLI named-language
 resolution once language-source resolution lands. Promotion beyond candidate is a
-separate decision; the remaining pin work — the runner field, which must move to
-a *published* combined-support revision — is the maintainer's, not this
-description's. One consumer-visible dependency follows from the combined form:
-the corpus manifests name the combined entry, which the pre-combined runner
-revision named by `tools/pyglot-pin.json` cannot load — the CI corpus step for
-this description runs once the maintainer bumps the pin's runner field to a
-*published* combined-support revision (the locally verified revision is
-recorded in Provenance; pinning an unpublished one is not an option).
+separate decision. The pin work this description used to depend on is finished:
+its manifests name the combined entry, and `tools/pyglot-pin.json` now names a
+*published* runner that loads the combined entry and resolves the *published*
+core revision the pin records, so the CI corpus and coverage-gaps steps for this
+description run on the pinned pairing itself — no locally built runner and no
+unpublished revision anywhere in the story (the locally verified build of the
+adoption stays recorded in Provenance as dated evidence).

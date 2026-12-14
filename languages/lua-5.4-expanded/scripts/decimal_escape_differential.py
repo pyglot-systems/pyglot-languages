@@ -31,10 +31,15 @@ Requirements, because the recorded numbers depend on them
 * `luac5.4` on `PATH`, or `--luac PATH` (`LUAC` env as fallback). Recorded run: Lua 5.4.9. The
   script refuses to run without it: without a reference verdict there is nothing to disagree with.
   `--probe-edges` also needs it; only `--families` runs standalone.
-* `pyglot-lab` built from the combined-support runner revision named in `tools/pyglot-pin.json`
-  (pyglot-examples `02b595a6387082edb717b07cde8f54ac0c08693b`, core `2366c222db7a473b63dc796d892bbe7ac672fad3`;
-  also verified against the same tree with the dependency rev rewritten to the pinned core
-  `dcb2492c5010ce1499e8e94865930525215a052d`, which gives byte-identical output here).
+* `pyglot-lab` built from the runner revision `tools/pyglot-pin.json` names, or any build that
+  resolves the core revision that pin names. The recorded runs used pyglot-examples
+  `02b595a6387082edb717b07cde8f54ac0c08693b` (its `Cargo.lock` links core
+  `2366c222db7a473b63dc796d892bbe7ac672fad3`) and the same tree with the dependency rev rewritten
+  to the core revision pinned then, `dcb2492c5010ce1499e8e94865930525215a052d`, which gave
+  byte-identical output here. Re-run on 2026-12-14 with a `pyglot-lab` built `--locked` from the
+  runner revision the pin names now, which resolves the core revision it names: the whole sweep
+  reproduces the recorded numbers exactly, so the record is reproducible against the pin as it
+  stands and not only against the revisions it named at the time of the adoption.
   The runner resolves a manifest's `language` relative to the manifest directory and rejects an
   absolute path, so the text under test is staged byte-for-byte next to the generated manifest.
 * Nothing is written into the repository: inputs, manifest and staged description live in a

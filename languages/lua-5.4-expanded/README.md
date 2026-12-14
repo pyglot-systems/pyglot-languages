@@ -318,8 +318,10 @@ disagreement sets are name-for-name identical — because `\256` there is simply
 short escape instead repairs `\256` by over-correcting: 910 of the inputs the reference accepts, every escape of one or
 two digits, stop scanning at all. The bound and the greedy-longest reading are two obligations, and only the last row's
 body shape carries both; "add the 255 bound" is not a description of this fix. The shipped shape was also run on both
-runner routes named in `tools/pyglot-pin.json`, and the two routes produce byte-identical output (see *Combined concise
-adoption*).
+runner routes the pin named at the time of that recorded comparison, and the two routes produced byte-identical output;
+the same sweep re-run on 2026-12-14 against the single pairing `tools/pyglot-pin.json` names now reproduces the shipped
+shape's counts exactly (see *Combined concise adoption* and the `reproduced_at_the_current_pin` entry in the committed
+record).
 
 Both routes' recorded output is committed next to the script:
 [`scripts/decimal-escape-differential-results.json`](scripts/decimal-escape-differential-results.json) carries every
@@ -444,11 +446,15 @@ carried over verbatim. That was exercised rather than assumed — `truex`, `endi
 and stop records. Those inputs are migration evidence, not shipped corpus cases: `corpus.json` has no keyword-prefix
 case, so this stays a recorded measurement rather than a maintained conformance claim.
 
-**Verification (reproducible).** With a `pyglot-lab` built from the combined-support runner revision named in
-[`tools/pyglot-pin.json`](../../tools/pyglot-pin.json) — pyglot-examples draft `02b595a6387082edb717b07cde8f54ac0c08693b`,
-whose `Cargo.lock` links core `2366c222db7a473b63dc796d892bbe7ac672fad3` — and again from that same tree with the
-dependency rev rewritten to the core revision the collection pins, so the parity claim does not depend on which of the
-two the runner resolves:
+**Verification (reproducible).** Recorded with a `pyglot-lab` built from the combined-support runner revision the
+collection pinned at the time of the migration — pyglot-examples draft `02b595a6387082edb717b07cde8f54ac0c08693b`,
+whose `Cargo.lock` links core `2366c222db7a473b63dc796d892bbe7ac672fad3` — and rerun from that same tree with the
+dependency rev rewritten to the core revision pinned then, so the parity claim did not depend on which of the two the
+runner resolved. The same commands were re-executed on 2026-12-14 against the pairing
+[`tools/pyglot-pin.json`](../../tools/pyglot-pin.json) names now, a runner whose `Cargo.lock` resolves exactly the core
+revision the pin records: both manifests pass at their current case counts (34 and 7) with rc 0, and the
+decimal-escape differential reproduces its recorded shape counts exactly — so the numbers quoted below stay
+reproducible even though they are the migration revision's, measured over the corpus as it stood then:
 
 ```sh
 # 1. both manifests through the combined entry: every case passes with rc 0 (34 and 7 as
@@ -527,8 +533,9 @@ claim are measurements, not inferences.
 
 ## Provenance and license
 
-- Origin: `pyglot-examples/crates/pyglot-lab/grammars/lua54-expanded.{pyglot,lex}` at the revision recorded in
-  `tools/pyglot-pin.json`. Three corrections are carried here and described in `language.json`: the suffix loop accepts
+- Origin: `pyglot-examples/crates/pyglot-lab/grammars/lua54-expanded.{pyglot,lex}` at the origin revision recorded in
+  this directory's `language.json` provenance (the pin declares the runner and core revisions the evidence is produced
+  against, not the revision the description was copied from). Three corrections are carried here and described in `language.json`: the suffix loop accepts
   call suffixes (the origin could not parse a call in expression position and broke two of its own valid inputs),
   statements no longer admit a parenthesized call prefix (LR(1), witness above), and local attributes were added.
 - Specification, with its correspondence class: *Lua 5.4 Reference Manual*, Roberto Ierusalimschy, Luiz Henrique de
@@ -540,12 +547,16 @@ claim are measurements, not inferences.
   implementation's source or test suite; where the manual's printed grammar is looser than the implementation (local
   attributes), the profile follows the implementation, and that decision was measured with `lua5.4`/`luac5.4` rather
   than inferred.
-- Combined-form verification: [`tools/pyglot-pin.json`](../../tools/pyglot-pin.json) names the pinned core revision and
-  the transitional runner situation. The exact build input for this adoption's verification was pyglot-examples draft
+- Combined-form verification: [`tools/pyglot-pin.json`](../../tools/pyglot-pin.json) names one core revision, and it is
+  the one the pinned runner's `Cargo.lock` resolves, so the runner/core pairing this description's evidence is produced
+  against is a single locked build rather than two revisions to reconcile. The exact build input for this adoption's
+  verification was pyglot-examples draft
   `02b595a6387082edb717b07cde8f54ac0c08693b` (its `Cargo.lock` links core `2366c222db7a473b63dc796d892bbe7ac672fad3`),
-  re-run with the dependency rev rewritten to the pinned core `dcb2492c5010ce1499e8e94865930525215a052d`; every core
-  revision cited in this README (`78c5f7a1d191`, `9dba7d00b0a0`, `52b3ff89bd2c`) was checked as an ancestor of that
-  pinned revision with `git merge-base --is-ancestor`, never read off a current tip.
+  re-run with the dependency rev rewritten to the core revision pinned then, `dcb2492c5010ce1499e8e94865930525215a052d`; every core
+  revision cited in this README (`78c5f7a1d191`, `9dba7d00b0a0`, `52b3ff89bd2c`) was checked as an ancestor of the
+  pinned revision with `git merge-base --is-ancestor`, never read off a current tip — and re-checked against the core
+  revision pinned now, which is a descendant of all three and of both revisions the adoption ran on, so those citations
+  remain statements about an ancestor of the current build rather than claims that need restating.
 - Third-party material: none. No fixture, regex or rule text was copied from Lua.org, the manual or the PUC-Rio test
   suite; every fixture is original, and the manual's role is the reference correspondence stated above.
 - License: MIT OR Apache-2.0 (see `LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE` at the repository root).

@@ -59,18 +59,20 @@ outside this repository (the rungs and their promotion rules are in `docs/collec
 | Description | Recognised | Tested | Declared unsupported | Oracle |
 |---|---|---|---|---|
 | [`languages/json/`](languages/json/README.md) | RFC 8259 / ECMA-404 2nd-edition syntax, in full | 41 corpus cases, 17 valid + 24 invalid | strict-by-policy items (BOM, duplicate-key policy, value decoding) | Python `json` (`strict=True`, non-standard constants refused via `parse_constant`) and `jq`, 12 named host divergences |
-| [`languages/lua-5.4-expanded/`](languages/lua-5.4-expanded/README.md) | expanded Lua 5.4 syntax: all control flow, calls and the full suffix/call chain, tables, multiple assignment, local attributes, the complete operator set | 28 corpus cases, 17 valid + 11 invalid, plus 7 gap cases | long-bracket strings and comments, the interpreter line, a statement beginning with a parenthesized call prefix, vertical-tab and form-feed trivia, compile-time context checks | PUC-Rio `luac5.4 -p`, 1 named divergence; **constrained** oracle — it compiles, so it also reports context and semantic errors |
+| [`languages/lua-5.4-expanded/`](languages/lua-5.4-expanded/README.md) | expanded Lua 5.4 syntax: all control flow, calls and the full suffix/call chain, tables, multiple assignment, local attributes, the complete operator set | 34 corpus cases, 18 valid + 16 invalid, plus 7 gap cases | long-bracket strings and comments, the interpreter line, a statement beginning with a parenthesized call prefix, vertical-tab and form-feed trivia, compile-time context checks | PUC-Rio `luac5.4 -p`, 1 named divergence; **constrained** oracle — it compiles, so it also reports context and semantic errors |
 | [`languages/csharp/`](languages/csharp/README.md) | C# 12 syntax over directive-free source: declarations with generics and nested types, the statement set, the full operator chain, literals with digit separators | 51 cases, 19 valid + 12 invalid (category and byte span pinned) plus 20 declared-coverage-gap cases | conditional-compilation directives, interpolation, raw strings, contextual keywords, `switch`, lambdas, attributes, array creation, generic `is`/`as`, and two declared `>>`-adjacency over-acceptances | Microsoft.CodeAnalysis.CSharp 4.12.0 at `LanguageVersion.CSharp12` with a `Preview` control pass, 2 named divergences; **syntax-channel** oracle — compilation-stage diagnostics are ignored by design |
 | [`languages/pyglot-query/`](languages/pyglot-query/README.md) | the strict structural-query syntax of the Pyglot core query compiler: root patterns, qualified and bare heads, field constraints, adjacent captures | 31 corpus cases, 17 valid + 14 invalid (category and byte span pinned), plus 4 resource-policy boundary cases in a separate documented group | not an authoritative compiler (recognition only — schema resolution, matching and binding are core behaviour); host resource policy (16 KiB / 128 nesting) asserted separately with reasons, never as grammar rejection; no comment form in raw syntax | the preserved Python reference model and core's `compile_query` (via the runner's `search --query` path) — a four-way differential, 0 disagreements; **constrained** oracle framing: the compiler is a syntax oracle for the description, not an oracle for its own correctness |
 
 GitHub Actions runs the validator and every `corpus.json` and `coverage-gaps.json` manifest with the runner revision
 from `tools/pyglot-pin.json`, then runs the independent JSON, Lua and C# checks, the pyglot-query oracle differential
-and the Lua consumer tests. One transitional fact about that loop, stated rather than left to a failing job: the two
-combined-form descriptions (`languages/json/`, `languages/pyglot-query/`) name a combined entry that the *published*
-runner revision in the pin predates, so those two manifest steps fail until the pin's runner field moves to a
-published combined-support revision — the verification itself ran against that revision built locally, recorded in each
-description's provenance and in `tools/pyglot-pin.json`'s `core.transitional_note`; pinning an unpublished revision is
-not an option. The local
+and the Lua consumer tests. Both fields of that pin name published revisions: the runner field is the published
+pyglot-examples draft tip, and the core field is the core revision that runner's own `Cargo.lock` resolves, so one
+locked build of the pinned runner is simultaneously the pinned runner and the pinned core, and every count in this
+collection was re-measured on that build. That closes the period in which the published runner predated the combined
+entry point, when the two combined-form descriptions' manifest steps could only fail: the verification of that
+migration still stands where it was recorded, in each description's provenance, as dated evidence about the
+unreleased build it ran on — pinning an unpublished revision was never an option, which is exactly why the pin waited
+for a published one. The local
 commands below make each claim separately visible; every supported host differential asserts documented divergences
 rather than silently tolerating them:
 

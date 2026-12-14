@@ -300,18 +300,21 @@ pyglot-lab corpus languages/json/corpus.json                        # corpus: 41
 pyglot-lab corpus languages/json/corpus.json --evidence tokens --format json   # per-token spans and identities
 ```
 
-The pinned revisions are declared in `tools/pyglot-pin.json`. Two facts about them belong here rather than in a
-footnote: the core field names `dcb2492c5010ce1499e8e94865930525215a052d`, the revision this description was verified
-on and the one that carries the native notation `STRING` now uses; the runner field still names the *published*
-pre-combined revision `5370e6bdeb8af7d72c833001d7cb7950e66a3fad`, whose `corpus` command cannot load a combined
-manifest. The verification above therefore ran on a `pyglot-lab` built from the combined-support runner revision
-`394628dafd23963fc33819a020deb93c604a05a3`, which is not published, and the pin deliberately does not name an
-unpublished revision. That id is a working copy of a draft that is still advancing; its tip
+The pinned revisions are declared in `tools/pyglot-pin.json`, and both of them name published revisions now: the core
+field names the revision that carries the native notation `STRING` uses, and the runner field names the published
+pyglot-examples tip whose `Cargo.lock` resolves exactly that core revision — so the two commands above run on a single
+build whose runner half and core half the pin identifies together, which is the build the 41/41 and the token-evidence
+figures were re-measured on. What the migration itself ran on stays dated history rather than a description of the pin:
+that verification used a `pyglot-lab` built from the combined-support runner revision
+`394628dafd23963fc33819a020deb93c604a05a3`, unpublished at the time of the adoption, and the pin deliberately did not
+name an unpublished revision, so the published runner it could name at that moment was
+`5370e6bdeb8af7d72c833001d7cb7950e66a3fad`, whose `corpus` command cannot load a combined manifest. That id is a
+working copy of a draft that was still advancing; its tip
 `e12d147a19422bcd0e36513d72d70a299ea613b6` differs from it
 only by an added `AGENTS.md` — `Cargo.lock` and all 248 paths under `crates/` and `tools/` byte-identical (`git ls-tree -r`) — so the
-cited id names the exact build input and rebuilding either tip gives the same program. The consequence for CI stays
-the same either way, so **the CI corpus step for this description runs green only once the maintainer bumps the
-pin's runner field to a published combined-support revision** (`tools/pyglot-pin.json`, `core.transitional_note`).
+cited id names the exact build input and rebuilding either tip gives the same program. The consequence the pin carried
+as a transitional note is therefore discharged: the CI corpus step for this description runs against a published
+combined-support runner, not against a runner that has to be built locally and reconciled by hand.
 What a core CLI still needs — the loader API is already sufficient — is a *language source* that resolves `json` (or
 `json@rfc8259+ecma404-2nd`) to a directory of this collection, manifest-driven loading of the `entry.language` role,
 and a `--language` flag on a parse/query binary.
@@ -348,7 +351,7 @@ and a `--language` flag on a parse/query binary.
    script, and
 3. `language.json` `consumers.known` must be non-empty.
 
-One consumer-visible consequence of the combined form is transitional and belongs to the maintainer's pin, not to
-this description: the corpus manifest names the combined entry, which the pre-combined runner revision named by
-`tools/pyglot-pin.json` cannot load. Item 2 therefore cannot run green for this description until that runner field
-names a *published* combined-support revision.
+The consumer-visible dependency the combined form used to carry is closed, and it was closed by the pin rather than by
+this description: the corpus manifest names the combined entry, and the runner revision `tools/pyglot-pin.json` names
+now both loads that entry and resolves the core revision the same pin records, so item 2 has nothing left waiting on a
+runner field that has not moved.
