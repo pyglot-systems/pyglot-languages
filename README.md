@@ -55,6 +55,11 @@ installed copy; the consumer's own configuration is not edited and the tested so
 
 Four descriptions, all `candidate`: content-complete with a corpus and an independent oracle, and not yet consumed
 outside this repository (the rungs and their promotion rules are in `docs/collection-policy.md`).
+The counts in the table are the shipped manifests as they stand at this revision, and `python3
+scripts/validate_collection.py` is the gate that keeps them honest: on this checkout it reports **2108 checks, 0
+failed, 4 language directories**, recorded here on 2026-12-15 against draft revision `4737382c`. That figure is a
+recording of this revision, not a constant — a corpus, capability or description change moves it, and the change that
+moves it re-records it here rather than leaving the older number standing.
 
 | Description | Recognised | Tested | Declared unsupported | Oracle |
 |---|---|---|---|---|
@@ -68,8 +73,12 @@ from `tools/pyglot-pin.json`, then runs the independent JSON, Lua and C# checks,
 and the Lua consumer tests. Both fields of that pin name published revisions: the runner field is the published
 pyglot-examples draft tip, and the core field is the core revision that runner's own `Cargo.lock` resolves, so one
 locked build of the pinned runner is simultaneously the pinned runner and the pinned core, and every count in this
-collection was re-measured on that build. That closes the period in which the published runner predated the combined
-entry point, when the two combined-form descriptions' manifest steps could only fail: the verification of that
+collection was re-measured on that build. Both revisions were resolved against the published branches on 2026-12-14.
+That pin closed the period in which the published runner predated the combined entry point — the period in which the
+descriptions that were already written in the combined form, `languages/json/` and `languages/pyglot-query/`, had
+manifest steps that could only fail. The collection has since moved every description to that form (Lua adopted it on
+2026-12-13 and C# on 2026-12-14), so the two names above belong to that dated period and do not describe a current
+subset of the collection. The verification of that
 migration still stands where it was recorded, in each description's provenance, as dated evidence about the
 unreleased build it ran on — pinning an unpublished revision was never an option, which is exactly why the pin waited
 for a published one. The local
@@ -97,10 +106,12 @@ conformance corpus because "this profile rejects it" and "this input is invalid 
 differential requires the reference implementation to keep accepting every one of them.
 
 Recognition capability limits found while building these descriptions are recorded in the description that found them
-(the JSON, Lua and pyglot-query `Lexical capability gaps` sections) instead of being worked around silently — for example, Lua
+(the JSON, Lua, C# and pyglot-query `Lexical capability gaps` sections) instead of being worked around silently — for example, Lua
 long-bracket delimiters need remembered state, and a bounded regex for them was measured rather than assumed: it merges
-two adjacent long strings into one token. Two of those records are the mirror case — notation gaps rather than language
-limits — and both are now closed. pyglot-query's four raw rules existed only because the notation at authoring time
+two adjacent long strings into one token. Four of those records are the mirror case — notation gaps rather than language
+limits — and all four are closed as of 2026-12-14: pyglot-query's and JSON's in their combined concise adoptions of
+2026-12-13, Lua's in that same day's adoption and C#'s in its adoption of 2026-12-14 — which is the order the sentences
+below record them. pyglot-query's four raw rules existed only because the notation at authoring time
 could not denote the Unicode White_Space complement the query syntax is built on (no scalar escapes in native
 classes; property classes absent from the notation and rejected inside negated classes where they exist — a version
 bound, since later core revisions added them), and its combined concise re-authoring enumerates the set natively.
