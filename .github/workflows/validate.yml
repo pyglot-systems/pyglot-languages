@@ -53,6 +53,8 @@ jobs:
           path: tools/runner-source
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: nightly-2026-08-04
 
       - name: Build pinned corpus runner
         run: cargo build --locked -p pyglot-lab --manifest-path tools/runner-source/Cargo.toml --target-dir "$RUNNER_TEMP/pyglot-runner-target"
